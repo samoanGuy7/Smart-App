@@ -57,7 +57,24 @@
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
 
-    <p id="error" class="error" hidden></p>
+    <section id="results-section" hidden aria-labelledby="results-heading">
+      <h2 id="results-heading">Recent results</h2>
+      <p id="empty-state" class="muted" hidden>The sandbox patient has no matching observations.</p>
+      <table id="results-table">
+        <caption>Most recent matching results</caption>
+        <thead>
+          <tr><th scope="col">Result</th><th scope="col">Value</th><th scope="col">Date</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Height</th><td id="height-value">Not recorded</td><td id="height-date">Not recorded</td></tr>
+          <tr><th scope="row">Blood pressure</th><td id="blood-pressure-value">Not recorded</td><td id="blood-pressure-date">Not recorded</td></tr>
+          <tr><th scope="row">HDL</th><td id="hdl-value">Not recorded</td><td id="hdl-date">Not recorded</td></tr>
+          <tr><th scope="row">LDL</th><td id="ldl-value">Not recorded</td><td id="ldl-date">Not recorded</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p id="sign-out-row" hidden><a href="./" id="sign-out">Sign out</a></p>
   </main>
   <script>
     var params = new URLSearchParams(location.search);
@@ -294,12 +311,14 @@
       return (given + " " + (name.family || "")).trim() || "Name not recorded";
     }
 
+    // This reads Patient.birthDate and calculates age; the student should see an age or “Not recorded”.
     function formatAge(birthDate) {
       if (!birthDate) return "age not recorded";
       var parts = birthDate.split("-");
       var year = Number(parts[0]);
       var month = Number(parts[1] || 1) - 1;
       var day = Number(parts[2] || 1);
+      if (!Number.isFinite(year) || year < 1) return "Not recorded";
       var today = new Date();
       var age = today.getFullYear() - year;
       if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
