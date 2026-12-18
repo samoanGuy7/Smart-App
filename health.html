@@ -4,12 +4,252 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Health Check | SMART Patient App</title>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --page-bg: #f5f7f9;
+      --surface: #fff;
+      --text: #17212b;
+      --muted-text: #3e4b57;
+      --border: #c8d1da;
+      --status-border: #6a7782;
+      --link: #064f8c;
+      --accent: #174f73;
+      --focus: #805500;
+      font-family: system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page-bg: #111820;
+      --surface: #1b2630;
+      --text: #f2f5f7;
+      --muted-text: #c3cdd5;
+      --border: #526270;
+      --status-border: #81909c;
+      --link: #9dccff;
+      --accent: #9dccff;
+      --focus: #ffd166;
+    }
+    body { margin: 0; padding: 1rem; color: var(--text); background: var(--page-bg); }
+    main { box-sizing: border-box; max-width: 42rem; margin: 0 auto; padding: clamp(1rem, 4vw, 2rem); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 0.75rem; }
+    h1 { margin-top: 0; font-size: clamp(1.6rem, 6vw, 2.2rem); }
+    h2 { margin-top: 1.75rem; font-size: 1.25rem; }
+    .smile { display: block; width: 7rem; height: 7rem; margin: 1rem auto; }
+    .theme-toggle { min-height: 2.75rem; margin: 0 0 1rem; padding: 0.55rem 0.85rem; border: 1px solid var(--border); border-radius: 0.4rem; color: var(--text); background: var(--surface); font: inherit; font-weight: 650; cursor: pointer; }
+    .theme-toggle:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .result { padding: 1rem; border: 1px solid var(--border); border-radius: 0.5rem; }
+    .value { font-size: 1.4rem; font-weight: 700; }
+    time { display: block; margin-top: 0.25rem; color: var(--muted-text); }
+    #status { padding: 0.75rem; border: 1px solid var(--status-border); border-radius: 0.4rem; }
+    a { color: var(--link); }
+    .education-card { margin: 1rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: 0.5rem; }
+    .education-heading { display: flex; align-items: center; gap: 0.65rem; }
+    .education-heading h2 { margin: 0; }
+    .book-icon { flex: 0 0 auto; width: 2rem; height: 2rem; color: var(--accent); }
+    .education-card p { margin-bottom: 0; }
+    .education-card a { font-weight: 650; }
+    .support-resources { margin-top: 1.75rem; }
+    .resource-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+    .resource-card { min-width: 0; padding: 1rem; border: 1px solid var(--border); border-radius: 0.5rem; }
+    .resource-heading { display: flex; align-items: center; gap: 0.65rem; }
+    .resource-heading h3 { margin: 0; font-size: 1.05rem; }
+    .resource-icon { flex: 0 0 auto; width: 2rem; height: 2rem; color: var(--accent); }
+    .resource-card p { margin-bottom: 0.5rem; }
+    .resource-card a { font-weight: 650; }
+    @media (max-width: 30rem) { main { padding: 1rem; } }
+  </style>
 </head>
 <body>
   <main>
     <h1>Health Check</h1>
-    <p>OK. Static hosting is working and I am awesome.</p>
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Dark color scheme</button>
+    <p>Hello.Let's Connect You with Diabetes Resources, and Check your Status </p>
+    <svg class="smile" role="img" aria-labelledby="smile-title" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <title id="smile-title">Smiling face</title>
+      <circle cx="60" cy="60" r="52" fill="#fff2b2" stroke="#17212b" stroke-width="4"/>
+      <circle cx="43" cy="46" r="5" fill="#17212b"/>
+      <circle cx="77" cy="46" r="5" fill="#17212b"/>
+      <path d="M34 68c6 15 15 22 26 22s20-7 26-22" fill="none" stroke="#17212b" stroke-linecap="round" stroke-width="5"/>
+    </svg>
+
+        <p id="patient-context" hidden>Patient: <a id="patient-record-link" href="./index.html">View this patient's record</a></p>
+
+    <section aria-labelledby="result-heading">
+      <h2 id="result-heading">Recent Glucose</h2>
+      <div class="result">
+        <p id="status" role="status" aria-live="polite">Checking for a signed-in patient…</p>
+        <p id="result-value" class="value" hidden></p>
+        <time id="result-date"></time>
+        <p id="sign-in" hidden><a href="./launch.html">Sign in to view your result</a></p>
+      </div>
+    </section>
+    <section aria-labelledby="care-questions-heading">
+      <h2 id="care-questions-heading">Questions for your care team</h2>
+      <ol>
+        <li>How often should I check my blood sugar?</li>
+        <li>What is my current A1C?</li>
+        <li>What side effects should I watch out for?</li>
+      </ol>
+    </section>
+    <section class="education-card" aria-labelledby="education-heading">
+      <div class="education-heading">
+        <svg class="book-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+          <path d="M16 8.5C12.5 5.8 7.7 5.8 3.5 7.2v17c4.2-1.4 9-1.4 12.5 1.3 3.5-2.7 8.3-2.7 12.5-1.3v-17C24.3 5.8 19.5 5.8 16 8.5Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+          <path d="M16 8.5v17M7.5 11.5c2.1-.4 4.2-.1 6 1M24.5 11.5c-2.1-.4-4.2-.1-6 1" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+        </svg>
+        <h2 id="education-heading">Education Resources for your Journey</h2>
+      </div>
+      <p>Explore diabetes education programs and resources to support your health journey.</p>
+      <p><a href="https://diabetes.org/tools-resources/diabetes-education-programs" target="_blank" rel="noopener noreferrer">Explore diabetes education programs at the American Diabetes Association</a></p>
+    </section>
+    <section class="support-resources" aria-labelledby="support-resources-heading">
+      <h2 id="support-resources-heading">Care and support resources</h2>
+      <div class="resource-grid">
+        <article class="resource-card">
+          <div class="resource-heading">
+            <svg class="resource-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+              <path d="M11 4h10v4l2 2v16a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V10l2-2V4Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/>
+              <path d="M11 8h10M16 13v8m-4-4h8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>
+            </svg>
+            <h3>Order Prescriptions</h3>
+          </div>
+          <p>Manage prescription orders through Walgreens Pharmacy.</p>
+          <p><a href="https://www.walgreens.com/topic/pharmacy.jsp" target="_blank" rel="noopener noreferrer">Visit Walgreens Pharmacy</a></p>
+        </article>
+        <article class="resource-card">
+          <div class="resource-heading">
+            <svg class="resource-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+              <path d="M9 5h14a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/>
+              <path d="M12 8h8M14 23h4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>
+            </svg>
+            <h3>Caregiver Support</h3>
+          </div>
+          <p>Open the Kaiser Permanente member support and messaging portal.</p>
+          <p><a href="https://identityauth.kaiserpermanente.org/as/authorization.oauth2?response_type=code&amp;client_id=KPORGOauthClientPAWebSessionV1&amp;redirect_uri=https%3A%2F%2Fhealthy.kaiserpermanente.org%2Fpa%2Foidc%2Fcb&amp;state=eyJ6aXAiOiJERUYiLCJhbGciOiJkaXIiLCJlbmMiOiJBMTI4Q0JDLUhTMjU2Iiwia2lkIjoiZGM1d1ZUcTlwOUcycUlpTkJja0lEU1hDd3FnIiwic3VmZml4IjoiOVU4VFpTLjE3OTcyMTQ5NzAifQ..fkeBdT5EEgK4MMO-jJuNVA.dU9lwIyt-HINTVsUASkQDL6qmSmrqU7U-1tnnU3CIp9E0Aa1x0LGhpKeDA13hcpmR6pj2D38SDFIuN0IJF2nD6to7eEorYl1_Y4TUkzFgZLAycc1iXg7YHGfC9Go8gzz7pPaRib4wBDMJb4fMZHgkTCiJ8hs9NpT_tsLZEcWLb0.TZHw_E-Vl1IWLOU7lXMCWQ&amp;nonce=kx35jwGNrBflyJ7kN1hSFvxopqnQxRPOdAjPgyyGAKg&amp;scope=openid&amp;vnd_pi_requested_resource=https%3A%2F%2Fhealthy.kaiserpermanente.org%2Fsecure%2Fmessages%3Fkp_shortcut_referrer%3Dkp.org%2Fmessages&amp;vnd_pi_application_name=KPORG_HEALTHY_AEMandPortal&amp;bm=true" target="_blank" rel="noopener noreferrer">Open Kaiser Permanente support</a></p>
+        </article>
+        <article class="resource-card">
+          <div class="resource-heading">
+            <svg class="resource-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 26 13 15l5 6 4-5 6 10H4Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+              <path d="m20 8 1 2.5 2.5 1-2.5 1L20 15l-1-2.5-2.5-1 2.5-1L20 8Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5"/>
+            </svg>
+            <h3>Patient Goals</h3>
+          </div>
+          <p>Explore blood sugar checking guidance to help plan goals with your care team.</p>
+          <p><a href="https://diabetes.org/living-with-diabetes/treatment-care/checking-your-blood-sugar" target="_blank" rel="noopener noreferrer">Review blood sugar guidance at the American Diabetes Association</a></p>
+        </article>
+      </div>
+    </section>
     <p><a href="./">Back to the app</a></p>
   </main>
+
+  <script>
+    // This applies the selected color scheme and optionally saves the choice for the next visit to this page.
+    // It reads the requested light or dark mode; the student should see readable text, links, and surfaces in the chosen scheme.
+    function setColorScheme(theme, rememberChoice) {
+      var selectedTheme = theme === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", selectedTheme);
+      document.getElementById("theme-toggle").setAttribute("aria-pressed", String(selectedTheme === "dark"));
+      if (rememberChoice) {
+        try { localStorage.setItem("health-page-theme", selectedTheme); } catch (error) { /* Keep the current-page toggle working if storage is unavailable. */ }
+      }
+    }
+
+    var themeToggle = document.getElementById("theme-toggle");
+    var initialTheme = null;
+    try { initialTheme = localStorage.getItem("health-page-theme"); } catch (error) { initialTheme = null; }
+    if (initialTheme !== "light" && initialTheme !== "dark") {
+      initialTheme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    setColorScheme(initialTheme, false);
+    themeToggle.addEventListener("click", function () {
+      var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      setColorScheme(isDark ? "light" : "dark", true);
+    });
+
+    // This gets the SMART-authorized patient id and requests only that patient's Glucose observations.
+    // It reads Observation.valueQuantity, effectiveDateTime, and issued; the student should see the latest Glucose value with its unit and date. It also reveals a link to this signed-in patient's record.
+    async function loadRecentGlucose() {
+      var client = await FHIR.oauth2.ready();
+      var patientId = client.patient.id;
+      document.getElementById("patient-context").hidden = false;
+      var query = new URLSearchParams({
+        patient: patientId,
+        code: "http://loinc.org|2345-7",
+        _count: "100"
+      });
+      var nextUrl = "Observation?" + query.toString();
+      var observations = [];
+
+      while (nextUrl) {
+        var bundle = await client.request(nextUrl);
+        ((bundle && bundle.entry) || []).forEach(function (entry) {
+          var resource = entry && entry.resource;
+          if (resource && resource.resourceType === "Observation" && hasGlucoseCode(resource)) {
+            observations.push(resource);
+          }
+        });
+        var next = ((bundle && bundle.link) || []).filter(function (link) {
+          return link.relation === "next" && link.url;
+        })[0];
+        nextUrl = next ? next.url : "";
+      }
+
+      return observations.sort(function (a, b) {
+        return observationTime(b) - observationTime(a);
+      })[0] || null;
+    }
+
+    // This checks the Observation's coding for Glucose LOINC 2345-7.
+    // It reads Observation.code.coding.code; the student should see only the requested test.
+    function hasGlucoseCode(observation) {
+      return ((observation.code && observation.code.coding) || []).some(function (coding) {
+        return coding.code === "2345-7" && (!coding.system || coding.system === "http://loinc.org");
+      });
+    }
+
+    // This picks effectiveDateTime first and issued as a fallback to sort Glucose results.
+    // It reads those Observation date fields; the student should see the most recent dated result.
+    function observationTime(observation) {
+      var date = observation && (observation.effectiveDateTime || observation.issued);
+      var time = date ? new Date(date).getTime() : 0;
+      return Number.isFinite(time) ? time : 0;
+    }
+
+    // This displays the selected Glucose quantity and date in plain text.
+    // It reads valueQuantity.value, valueQuantity.unit, effectiveDateTime, and issued; the student should see a readable result or "Not recorded".
+    function showFastingBloodSugar(observation) {
+      var status = document.getElementById("status");
+      var valueNode = document.getElementById("result-value");
+      var dateNode = document.getElementById("result-date");
+      if (!observation) {
+        status.textContent = "No Glucose result is recorded for this patient.";
+        return;
+      }
+
+      status.textContent = "Latest matching result:";
+      var quantity = observation.valueQuantity;
+      valueNode.textContent = quantity && quantity.value != null
+        ? String(quantity.value) + (quantity.unit || quantity.code ? " " + (quantity.unit || quantity.code) : "")
+        : "Not recorded";
+      valueNode.hidden = false;
+
+      var date = observation.effectiveDateTime || observation.issued;
+      if (date) {
+        var parsed = new Date(date);
+        dateNode.textContent = "Result date: " + (Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString());
+        dateNode.setAttribute("datetime", date);
+      }
+    }
+
+    loadRecentGlucose()
+      .then(showFastingBloodSugar)
+      .catch(function () {
+        document.getElementById("status").textContent = "Sign in to view this patient's result, or try again later.";
+        document.getElementById("sign-in").hidden = false;
+      });
+  </script>
 </body>
 </html>
