@@ -294,7 +294,7 @@
         });
       }
 
-      // Searches MedicationRequest for the signed-in patient using the patient id
+      // Searches active MedicationRequests for the signed-in patient using the patient id
       // from the authorized client (client.patient.id). Also asks for the
       // Medication resources they point to (_include), so a drug named by
       // reference still gets a name. Reads medicationCodeableConcept or
@@ -307,27 +307,30 @@
           return Promise.reject(new Error("Sign-in did not return a patient. Try signing in again and choose a patient."));
         }
         var url = "MedicationRequest?patient=" + encodeURIComponent(client.patient.id) +
-          "&_include=MedicationRequest:medication&_count=100";
+          "&status=active&_include=MedicationRequest:medication&_count=100";
         return client.request(url, { flat: true, pageLimit: 1 });
       }
 
-      // Draws the "Medications" table: one row per prescription with the drug
-      // name, status, directions and the date it was prescribed. Active
-      // medications are listed first, then the newest. If the search returned
+      // Draws the "Medications" table: one row per active prescription with the
+      // drug name, status, directions and the date it was prescribed, newest first. If the search returned
       // none, shows an empty-state sentence instead. Reads the results from
       // searchMedications().
       function renderMedications(resources) {
         var box = $("medications");
         clear(box);
 
-        var requests = resources.filter(function (r) { return r && r.resourceType === "MedicationRequest"; });
+        // The search already asks for active only; this check keeps the page
+        // correct even if a server ignores that filter.
+        var requests = resources.filter(function (r) {
+          return r && r.resourceType === "MedicationRequest" && r.status === "active";
+        });
         var drugs = {};
         resources.forEach(function (r) {
           if (r && r.resourceType === "Medication" && r.id) drugs["Medication/" + r.id] = r;
         });
 
         if (!requests.length) {
-          showMessage(box, "This sandbox patient has no medications on record.", false);
+          showMessage(box, "This sandbox patient has no active medications.", false);
           return;
         }
 
@@ -335,19 +338,17 @@
           return {
             name: medicationName(req, drugs),
             status: formatStatus(req.status),
-            active: req.status === "active",
             directions: medicationDirections(req),
             date: req.authoredOn || "",
             ms: req.authoredOn ? new Date(req.authoredOn).getTime() : NaN
           };
         }).sort(function (a, b) {
-          if (a.active !== b.active) return a.active ? -1 : 1;
           return (isNaN(b.ms) ? -Infinity : b.ms) - (isNaN(a.ms) ? -Infinity : a.ms);
         });
 
         var table = document.createElement("table");
         var caption = document.createElement("caption");
-        caption.textContent = "Medications on your record, current ones first";
+        caption.textContent = "Your active medications, newest first";
         table.appendChild(caption);
 
         var thead = document.createElement("thead");
