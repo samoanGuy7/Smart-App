@@ -33,7 +33,7 @@
     td.value { font-weight: 700; }
     .note { display: block; font-weight: 400; color: var(--muted); font-size: 1rem; }
 
-    /* Phone width: stack each result into a labelled block instead of a wide table. */
+    /* Phone width: stack each medication into a labelled block instead of a wide table. */
     @media (max-width: 36em) {
       dl.identity { grid-template-columns: 1fr; gap: 0; }
       dl.identity dd { margin-bottom: .75rem; }
@@ -74,10 +74,10 @@
         </div>
       </section>
 
-      <section aria-labelledby="results-heading">
-        <h2 id="results-heading">Recent results</h2>
-        <div id="results" aria-live="polite">
-          <p class="message" role="status">Loading recent results…</p>
+      <section aria-labelledby="medications-heading">
+        <h2 id="medications-heading">Medications</h2>
+        <div id="medications" aria-live="polite">
+          <p class="message" role="status">Loading medications…</p>
         </div>
       </section>
     </div>
@@ -87,16 +87,6 @@
   <script>
     (function () {
       "use strict";
-
-      var LOINC = "http://loinc.org";
-      var CODE = {
-        height: "8302-2",
-        bpPanel: "85354-9",
-        systolic: "8480-6",
-        diastolic: "8462-4",
-        hdl: "2085-9",
-        ldl: "13457-7"
-      };
 
       // ---------- Small display helpers ----------
 
@@ -217,110 +207,59 @@
         return g ? g.charAt(0).toUpperCase() + g.slice(1) : "Not recorded";
       }
 
-      // Replaces technical unit codes with what a patient would expect to read.
-      // Reads valueQuantity.unit (or .code if there is no unit text).
-      function friendlyUnit(unit) {
-        var map = { "mm[Hg]": "mmHg", "[in_i]": "in", "[lb_av]": "lb", "[degF]": "°F" };
-        return map[unit] || unit || "";
-      }
+      // ---------- Reading MedicationRequest fields ----------
 
-      // ---------- Reading Observation fields ----------
-
-      // True when a CodeableConcept contains the given LOINC code. Reads
-      // code.coding[].system and .code. Tolerates a missing coding list.
-      function hasCode(concept, code) {
-        var codings = (concept && concept.coding) || [];
-        return codings.some(function (c) {
-          return c && c.code === code && (!c.system || c.system === LOINC);
-        });
-      }
-
-      // Finds when a result happened. Reads effectiveDateTime first, then the
-      // end/start of effectivePeriod, then issued. Returns {ms, text}; ms is
-      // used to sort, text is shown to the student.
-      function resultTime(obs) {
-        var raw = obs.effectiveDateTime ||
-          (obs.effectivePeriod && (obs.effectivePeriod.end || obs.effectivePeriod.start)) ||
-          obs.issued || "";
-        var ms = raw ? new Date(raw).getTime() : NaN;
-        return { ms: isNaN(ms) ? -Infinity : ms, text: raw };
-      }
-
-      // Picks the newest observation from a list using resultTime(). Returns
-      // null when the list is empty.
-      function newest(list) {
-        return list.slice().sort(function (a, b) { return resultTime(b).ms - resultTime(a).ms; })[0] || null;
-      }
-
-      // Reads valueQuantity (value and unit) from an Observation or a
-      // component. Returns {value, unit} or null if there is no numeric value,
-      // which the page shows as "Not recorded".
-      function readQuantity(holder) {
-        var q = holder && holder.valueQuantity;
-        if (!q || typeof q.value !== "number") return null;
-        return { value: q.value, unit: friendlyUnit(q.unit || q.code) };
-      }
-
-      // Formats {value, unit} as "180 cm" so the number and unit stay together.
-      function quantityText(q) {
-        return q.unit ? q.value + " " + q.unit : String(q.value);
-      }
-
-      // From all returned Observations, finds the newest one for a single LOINC
-      // code (used for height, HDL, LDL). Returns {text, date}. "Not recorded"
-      // if there is no observation or its valueQuantity is empty.
-      function singleResult(observations, code) {
-        var match = newest(observations.filter(function (o) { return hasCode(o.code, code); }));
-        if (!match) return { text: "Not recorded", date: "" };
-        var q = readQuantity(match);
-        return { text: q ? quantityText(q) : "Not recorded", date: q ? resultTime(match).text : "" };
-      }
-
-      // Finds blood pressure. First choice: the newest 85354-9 panel, reading
-      // systolic (8480-6) and diastolic (8462-4) from its component list. If
-      // there is no usable panel, uses the newest separate 8480-6 and 8462-4
-      // observations. Returns {text, date, note}. The student sees "120/80 mmHg"
-      // and a date, or "Not recorded".
-      function bloodPressureResult(observations) {
-        var sys = null, dia = null, when = "", note = "";
-
-        var panel = newest(observations.filter(function (o) { return hasCode(o.code, CODE.bpPanel); }));
-        if (panel) {
-          var comps = Array.isArray(panel.component) ? panel.component : [];
-          var sc = comps.filter(function (c) { return hasCode(c.code, CODE.systolic); })[0];
-          var dc = comps.filter(function (c) { return hasCode(c.code, CODE.diastolic); })[0];
-          sys = readQuantity(sc);
-          dia = readQuantity(dc);
-          when = resultTime(panel).text;
+      // Turns a CodeableConcept into readable text. Reads .text first, then
+      // coding[].display, then coding[].code. Returns "" if none of them exist.
+      function conceptText(concept) {
+        if (!concept) return "";
+        if (typeof concept.text === "string" && concept.text.trim()) return concept.text.trim();
+        var codings = Array.isArray(concept.coding) ? concept.coding : [];
+        for (var i = 0; i < codings.length; i++) {
+          var c = codings[i] || {};
+          if (typeof c.display === "string" && c.display.trim()) return c.display.trim();
         }
-
-        if (!sys && !dia) {
-          var sObs = newest(observations.filter(function (o) { return hasCode(o.code, CODE.systolic) && readQuantity(o); }));
-          var dObs = newest(observations.filter(function (o) { return hasCode(o.code, CODE.diastolic) && readQuantity(o); }));
-          sys = readQuantity(sObs);
-          dia = readQuantity(dObs);
-          if (sObs) when = resultTime(sObs).text;
-          else if (dObs) when = resultTime(dObs).text;
-          if (sObs && dObs && formatDate(resultTime(sObs).text) !== formatDate(resultTime(dObs).text)) {
-            note = "Top number measured " + formatDate(resultTime(sObs).text) +
-              "; bottom number measured " + formatDate(resultTime(dObs).text) + ".";
-          }
+        for (var j = 0; j < codings.length; j++) {
+          var k = codings[j] || {};
+          if (k.code) return String(k.code);
         }
+        return "";
+      }
 
-        if (!sys && !dia) return { text: "Not recorded", date: "", note: "" };
-        if (sys && dia) {
-          var unit = sys.unit === dia.unit ? sys.unit : null;
-          var text = unit !== null
-            ? sys.value + "/" + dia.value + (unit ? " " + unit : "")
-            : quantityText(sys) + " / " + quantityText(dia);
-          return { text: text, date: when, note: note };
+      // Finds the drug name for one MedicationRequest. Reads
+      // medicationCodeableConcept first; otherwise follows medicationReference to
+      // the Medication returned by _include (or its display text). The student
+      // sees a drug name, or "Medication name not recorded".
+      function medicationName(req, drugs) {
+        var name = conceptText(req.medicationCodeableConcept);
+        if (name) return name;
+        var ref = req.medicationReference;
+        if (ref) {
+          var med = drugs[ref.reference];
+          if (med) name = conceptText(med.code);
+          if (!name && typeof ref.display === "string") name = ref.display.trim();
         }
-        return {
-          text: "Incomplete",
-          date: when,
-          note: (sys ? "Top number " + quantityText(sys) + "; bottom number not recorded."
-                     : "Bottom number " + quantityText(dia) + "; top number not recorded.")
-        };
+        return name || "Medication name not recorded";
+      }
+
+      // Reads dosageInstruction[].text (for example "1 tablet once daily") and
+      // joins them. Falls back to patientInstruction. The student sees the
+      // directions, or "Not recorded".
+      function medicationDirections(req) {
+        var doses = Array.isArray(req.dosageInstruction) ? req.dosageInstruction : [];
+        var parts = doses.map(function (d) {
+          return d && (d.text || d.patientInstruction) || "";
+        }).filter(function (t) { return typeof t === "string" && t.trim(); });
+        return parts.length ? parts.join("; ") : "Not recorded";
+      }
+
+      // Turns MedicationRequest.status ("on-hold", "entered-in-error") into a
+      // readable label ("On hold", "Entered in error"). Shown as words so the
+      // status is never conveyed by color alone.
+      function formatStatus(status) {
+        if (!status) return "Not recorded";
+        var text = String(status).replace(/-/g, " ");
+        return text.charAt(0).toUpperCase() + text.slice(1);
       }
 
       // ---------- Requests ----------
@@ -355,53 +294,65 @@
         });
       }
 
-      // Searches Observation for the signed-in patient using the patient id
-      // from the authorized client (client.patient.id): height, blood pressure
-      // panel, systolic, diastolic, HDL and LDL LOINC codes, newest first. Reads
-      // valueQuantity (and component for blood pressure), effectiveDateTime or
-      // issued. Returns a list of Observation resources.
-      function searchObservations(client) {
+      // Searches MedicationRequest for the signed-in patient using the patient id
+      // from the authorized client (client.patient.id). Also asks for the
+      // Medication resources they point to (_include), so a drug named by
+      // reference still gets a name. Reads medicationCodeableConcept or
+      // medicationReference, status, dosageInstruction and authoredOn. Returns
+      // a flat list holding MedicationRequest and Medication resources.
+      function searchMedications(client) {
         // No patient id means sign-in did not return a patient. Stop here
-        // rather than search with a blank id, which would look like "no results".
+        // rather than search with a blank id, which would look like "no medications".
         if (!client.patient || !client.patient.id) {
           return Promise.reject(new Error("Sign-in did not return a patient. Try signing in again and choose a patient."));
         }
-        var codes = [CODE.height, CODE.bpPanel, CODE.systolic, CODE.diastolic, CODE.hdl, CODE.ldl]
-          .map(function (c) { return encodeURIComponent(LOINC + "|" + c); })
-          .join(",");
-        var url = "Observation?patient=" + encodeURIComponent(client.patient.id) +
-          "&code=" + codes + "&_sort=-date&_count=100";
+        var url = "MedicationRequest?patient=" + encodeURIComponent(client.patient.id) +
+          "&_include=MedicationRequest:medication&_count=100";
         return client.request(url, { flat: true, pageLimit: 1 });
       }
 
-      // Draws the "Recent results" table: Height, Blood pressure, HDL, LDL,
-      // each with value + unit and the date of the result. If the search
-      // returned nothing, shows an empty-state sentence instead. Reads the
-      // results from searchObservations().
-      function renderResults(observations) {
-        var box = $("results");
+      // Draws the "Medications" table: one row per prescription with the drug
+      // name, status, directions and the date it was prescribed. Active
+      // medications are listed first, then the newest. If the search returned
+      // none, shows an empty-state sentence instead. Reads the results from
+      // searchMedications().
+      function renderMedications(resources) {
+        var box = $("medications");
         clear(box);
 
-        if (!observations.length) {
-          showMessage(box, "This sandbox patient has no matching observations (height, blood pressure, HDL or LDL).", false);
+        var requests = resources.filter(function (r) { return r && r.resourceType === "MedicationRequest"; });
+        var drugs = {};
+        resources.forEach(function (r) {
+          if (r && r.resourceType === "Medication" && r.id) drugs["Medication/" + r.id] = r;
+        });
+
+        if (!requests.length) {
+          showMessage(box, "This sandbox patient has no medications on record.", false);
           return;
         }
 
-        var rows = [
-          ["Height", singleResult(observations, CODE.height)],
-          ["Blood pressure", bloodPressureResult(observations)],
-          ["HDL", singleResult(observations, CODE.hdl)],
-          ["LDL", singleResult(observations, CODE.ldl)]
-        ];
+        var rows = requests.map(function (req) {
+          return {
+            name: medicationName(req, drugs),
+            status: formatStatus(req.status),
+            active: req.status === "active",
+            directions: medicationDirections(req),
+            date: req.authoredOn || "",
+            ms: req.authoredOn ? new Date(req.authoredOn).getTime() : NaN
+          };
+        }).sort(function (a, b) {
+          if (a.active !== b.active) return a.active ? -1 : 1;
+          return (isNaN(b.ms) ? -Infinity : b.ms) - (isNaN(a.ms) ? -Infinity : a.ms);
+        });
 
         var table = document.createElement("table");
         var caption = document.createElement("caption");
-        caption.textContent = "Most recent result for each measurement";
+        caption.textContent = "Medications on your record, current ones first";
         table.appendChild(caption);
 
         var thead = document.createElement("thead");
         var hr = document.createElement("tr");
-        ["Measurement", "Result", "Date"].forEach(function (h) {
+        ["Medication", "Status", "Directions", "Prescribed"].forEach(function (h) {
           var th = document.createElement("th");
           th.scope = "col";
           th.textContent = h;
@@ -412,30 +363,24 @@
 
         var tbody = document.createElement("tbody");
         rows.forEach(function (row) {
-          var r = row[1];
           var tr = document.createElement("tr");
 
           var th = document.createElement("th");
           th.scope = "row";
-          th.textContent = row[0];
+          th.textContent = row.name;
           tr.appendChild(th);
 
-          var tdV = document.createElement("td");
-          tdV.className = "value";
-          tdV.setAttribute("data-label", "Result");
-          tdV.textContent = r.text;
-          if (r.note) {
-            var note = document.createElement("span");
-            note.className = "note";
-            note.textContent = r.note;
-            tdV.appendChild(note);
-          }
-          tr.appendChild(tdV);
-
-          var tdD = document.createElement("td");
-          tdD.setAttribute("data-label", "Date");
-          tdD.textContent = r.date ? formatDate(r.date) : (r.text === "Not recorded" ? "—" : "Date not recorded");
-          tr.appendChild(tdD);
+          [
+            ["Status", row.status, "value"],
+            ["Directions", row.directions, ""],
+            ["Prescribed", row.date ? formatDate(row.date) : "Date not recorded", ""]
+          ].forEach(function (cell) {
+            var td = document.createElement("td");
+            if (cell[2]) td.className = cell[2];
+            td.setAttribute("data-label", cell[0]);
+            td.textContent = cell[1];
+            tr.appendChild(td);
+          });
 
           tbody.appendChild(tr);
         });
@@ -443,13 +388,13 @@
         box.appendChild(table);
       }
 
-      // Runs the Observation search and fills in "Recent results". If the search
-      // fails (for example a permission problem), the student sees a plain
-      // sentence in this section only; the patient identity stays on screen.
-      function loadResults(client) {
-        return searchObservations(client).then(renderResults).catch(function (err) {
+      // Runs the MedicationRequest search and fills in "Medications". If the
+      // search fails (for example a permission problem), the student sees a
+      // plain sentence in this section only; the patient identity stays on screen.
+      function loadMedications(client) {
+        return searchMedications(client).then(renderMedications).catch(function (err) {
           console.error(err);
-          showMessage($("results"), "We couldn't load your recent results right now. Please try again in a moment.", true, errorDetail(err));
+          showMessage($("medications"), "We couldn't load your medications right now. Please try again in a moment.", true, errorDetail(err));
         });
       }
 
@@ -465,9 +410,9 @@
         $("signed-out").hidden = false;
       }
 
-      // Shows the signed-in view and loads identity and results in parallel.
-      // The student sees the sign-out button, then the Patient and Recent
-      // results sections fill in as each request finishes. If sign-in returned
+      // Shows the signed-in view and loads identity and medications in parallel.
+      // The student sees the sign-out button, then the Patient and
+      // Medications sections fill in as each request finishes. If sign-in returned
       // no patient id, it shows the signed-out view with an explanation instead.
       function showSignedIn(client) {
         describeSession(client);
@@ -487,7 +432,7 @@
         $("signed-in").hidden = false;
         $("sign-out").hidden = false;
         loadIdentity(client);
-        loadResults(client);
+        loadMedications(client);
       }
 
       // Signs out by erasing the saved sign-in (fhirclient keeps it in
