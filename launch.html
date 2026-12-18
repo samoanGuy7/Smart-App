@@ -1,17 +1,28 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in | SMART Patient App</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 1.125rem; line-height: 1.5; color: #1a1a1a; background: #fff; margin: 0; padding: 1.5rem 1rem; }
+    main { max-width: 40rem; margin: 0 auto; }
+    a { color: #0b4f9c; }
+    code { word-break: break-all; font-size: .9rem; }
+    .error { border: 2px solid #8a1c1c; padding: .75rem 1rem; border-radius: .25rem; }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
 </head>
 <body>
   <main>
-    <h1>Starting patient sign-in…</h1>
+    <h1 id="heading">Starting patient sign-in…</h1>
     <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
-    <p id="error"></p>
+    <p>Server: <code id="server-url"></code></p>
+    <p id="error" role="alert"></p>
+    <p><a href="./">Back to the app</a></p>
+    <noscript><p class="error">This app needs JavaScript to sign you in.</p></noscript>
   </main>
+
   <script>
     // Patient standalone against the SMART Health IT R4 sandbox.
     // The sandbox reads the "/sim/..." segment and shows a patient login
@@ -29,19 +40,33 @@
       + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
       + "/fhir";
 
-    // authorize() redirects the browser. Code after it does not run
-    // unless the sandbox cannot be reached.
+    // Shows which server this page is about to use, so a wrong or outdated
+    // copy of this file is easy to spot. The student should see an address
+    // containing "/sim/". Makes no request.
+    document.getElementById("server-url").textContent = sandboxIss;
+
+    // Erases any saved sign-in from earlier attempts, so an old session with no
+    // patient cannot be reused. Makes no request.
+    try { sessionStorage.clear(); } catch (e) { /* storage blocked: nothing to clear */ }
+
+    // Starts sign-in. It asks the sandbox for permission to read the signed-in
+    // patient's Patient record and Medications (the scope string below), then
+    // sends the browser to the sandbox's patient login. After login the sandbox
+    // returns the user to index.html. The student should see this page briefly,
+    // then the sandbox login; if the sandbox can't be reached, a plain error
+    // appears here instead.
     FHIR.oauth2.authorize({
       // Public client. The sandbox does not require a registered secret.
       clientId: "my_web_app",
       // launch/patient asks the sandbox to pick the patient during sign-in.
-      scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read",
+      scope: "launch/patient openid fhirUser patient/Patient.read patient/MedicationRequest.read patient/Medication.read",
       // Must be this app's index.html. fhir-client turns the relative URL
       // into the full GitHub Pages URL before sending it.
       redirectUri: "index.html",
       iss: sandboxIss
     }).catch(function (error) {
-      document.querySelector("h1").textContent = "Could not start sign-in";
+      console.error(error);
+      document.getElementById("heading").textContent = "Could not start sign-in";
       document.getElementById("error").textContent = error.message || String(error);
     });
   </script>
