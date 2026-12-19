@@ -158,7 +158,7 @@
         var sys = components.filter(function (c) { return hasCode(c, "8480-6"); })[0];
         var dia = components.filter(function (c) { return hasCode(c, "8462-4"); })[0];
         if (sys && dia) return { panel: panel.parent, systolic: sys, diastolic: dia };
-      } else if (panel && panel.valueQuantity) {
+      } else if (panel && panel.component) {
         var pSys = (panel.component || []).filter(function (c) { return hasCode(c, "8480-6"); })[0];
         var pDia = (panel.component || []).filter(function (c) { return hasCode(c, "8462-4"); })[0];
         if (pSys && pDia) return { panel: panel, systolic: pSys, diastolic: pDia };
