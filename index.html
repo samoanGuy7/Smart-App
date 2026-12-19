@@ -58,6 +58,10 @@
         <div><dt>Name</dt><dd id="name"></dd></div><div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth-date"></dd></div><div><dt>Age</dt><dd id="age"></dd></div>
       </dl></section>
+      <section aria-labelledby="problems-heading"><h2 id="problems-heading">Existing problems</h2>
+        <p id="problem-state" aria-live="polite" role="status">Loading problem information…</p>
+        <ul id="problem-list"></ul>
+      </section>
       <section aria-labelledby="results-heading"><h2 id="results-heading">Recent results</h2>
         <p id="result-state" aria-live="polite" role="status">Loading your recent results…</p>
         <div id="table-wrap" hidden><table><caption>Your most recent test results</caption><thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Normal range</th><th scope="col">Date</th><th scope="col">Previous</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -116,9 +120,39 @@
             if (isExpired(error)) showSessionEnded();
             else document.getElementById("medication-state").textContent = "We could not load medication information.";
           });
+        }).then(function () {
+          return searchProblems(client, patientId).then(renderProblems).catch(function (error) {
+            if (isExpired(error)) showSessionEnded();
+            else document.getElementById("problem-state").textContent = "We could not load problem information.";
+          });
         });
       });
     }
+
+    // This searches Condition records only for the signed-in patient and asks the student to review the problem name and clinical status.
+    function searchProblems(client, patientId) {
+      return client.request("Condition?patient=" + encodeURIComponent(patientId) + "&_sort=-onset-date&_count=100", { pageLimit: 3, flat: true }).then(function (result) {
+        if (Array.isArray(result)) return result;
+        return ((result && result.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+      });
+    }
+
+    // This lists non-entered-in-error patient problems using FHIR text nodes and gives a spoken empty state.
+    function renderProblems(items) {
+      var list = document.getElementById("problem-list"); list.textContent = "";
+      var usable = (items || []).filter(function (item) { return item && !hasStatus(item.clinicalStatus || {}, "entered-in-error"); });
+      document.getElementById("problem-state").textContent = usable.length ? "" : "No existing problems are recorded for this patient.";
+      usable.forEach(function (item) {
+        var li = document.createElement("li"), name = document.createElement("strong");
+        name.textContent = codeableText(item.code) || "Problem not named"; li.appendChild(name);
+        var status = codeableText(item.clinicalStatus);
+        if (status) li.appendChild(document.createTextNode(" · " + status));
+        list.appendChild(li);
+      });
+    }
+
+    // This checks a Condition CodeableConcept for a particular status code.
+    function hasStatus(codeable, code) { return (codeable.coding || []).some(function (coding) { return coding.code === code; }); }
 
     // This searches MedicationRequest records only for the signed-in patient and asks the student to review medication and status details.
     function searchMedications(client, patientId) {
