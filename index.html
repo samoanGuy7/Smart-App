@@ -90,7 +90,9 @@
     ];
     var definitionsByCode = { "85354-9": definitions[0], "8480-6": definitions[0], "8462-4": definitions[0], "13457-7": definitions[1], "2085-9": definitions[2], "8302-2": definitions[3] };
     var params = new URLSearchParams(location.search);
-    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    var callbackReceived = params.has("code") || params.has("error") || params.has("state");
+    if (callbackReceived) sessionStorage.setItem("visitready-auth-callback", "pending");
+    var cameBackFromAuth = callbackReceived || sessionStorage.getItem("visitready-auth-callback") === "pending";
     var problemGroups = { disorders: [], findings: [], other: [] };
     var problemViews = { disorders: false, findings: false, other: false };
     document.getElementById("print").addEventListener("click", function () { window.print(); });
@@ -98,7 +100,9 @@
     ["disorders", "findings", "other"].forEach(function (bucket) { document.getElementById(bucket + "-toggle").addEventListener("click", function () { problemViews[bucket] = !problemViews[bucket]; renderProblemBucket(bucket); }); });
 
     // This starts the authorized SMART session, reads the signed-in Patient and matching Observations, and displays the visit summary.
-    FHIR.oauth2.ready().then(loadSummary).catch(function (error) {
+    FHIR.oauth2.ready().then(loadSummary).then(function () {
+      sessionStorage.removeItem("visitready-auth-callback");
+    }).catch(function (error) {
       if (cameBackFromAuth) showError(error);
     });
 
@@ -409,7 +413,7 @@
     // This shows the specific sign-in-again message and a safe link when authorization has ended.
     function showSessionEnded() { var node = document.getElementById("error"); node.textContent = "Your session has ended. Please sign in again. "; var link = document.createElement("a"); link.href = "./launch.html"; link.textContent = "Sign in again"; node.appendChild(link); node.hidden = false; }
     // This places request errors on the page as text and preserves the signed-in patient identity when available.
-    function showError(error) { var node = document.getElementById("error"); if (isExpired(error)) { showSessionEnded(); return; } node.textContent = "We could not load your visit summary. Please sign in again or try later."; node.hidden = false; if (cameBackFromAuth) document.getElementById("signed-out").hidden = false; }
+    function showError(error) { sessionStorage.removeItem("visitready-auth-callback"); var node = document.getElementById("error"); if (isExpired(error)) { showSessionEnded(); return; } node.textContent = "Sign-in did not finish. Please start again using the sign-in link."; node.hidden = false; document.getElementById("signed-out").hidden = false; }
   </script>
 </body>
 </html>
