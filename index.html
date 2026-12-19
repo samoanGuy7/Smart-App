@@ -59,9 +59,10 @@
         <div><dt>Birth date</dt><dd id="birth-date"></dd></div><div><dt>Age</dt><dd id="age"></dd></div>
       </dl></section>
       <section aria-labelledby="problems-heading"><h2 id="problems-heading">Existing problems</h2>
-        <p id="problem-state" aria-live="polite" role="status">Loading problem information…</p>
-        <ul id="problem-list"></ul>
-        <p id="problem-controls" hidden><button id="problem-toggle" type="button" aria-pressed="false">Show past problems</button></p>
+        <p id="problem-loading" aria-live="polite" role="status">Loading problem information…</p>
+        <section aria-labelledby="disorders-heading"><h2 id="disorders-heading">Disorders</h2><p id="disorders-state" aria-live="polite" role="status"></p><ul id="disorders-list"></ul><p><button id="disorders-toggle" type="button" aria-pressed="false" hidden>Show past problems</button></p></section>
+        <section aria-labelledby="findings-heading"><h2 id="findings-heading">Findings</h2><p id="findings-state" aria-live="polite" role="status"></p><ul id="findings-list"></ul><p><button id="findings-toggle" type="button" aria-pressed="false" hidden>Show past problems</button></p></section>
+        <section aria-labelledby="other-problems-heading"><h2 id="other-problems-heading">Other problems</h2><p id="other-problems-state" aria-live="polite" role="status"></p><ul id="other-problems-list"></ul><p><button id="other-problems-toggle" type="button" aria-pressed="false" hidden>Show past problems</button></p></section>
       </section>
       <section aria-labelledby="results-heading"><h2 id="results-heading">Recent results</h2>
         <p id="result-state" aria-live="polite" role="status">Loading your recent results…</p>
@@ -90,11 +91,11 @@
     var definitionsByCode = { "85354-9": definitions[0], "8480-6": definitions[0], "8462-4": definitions[0], "13457-7": definitions[1], "2085-9": definitions[2], "8302-2": definitions[3] };
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
-    var problemRecords = [];
-    var showPastProblems = false;
+    var problemGroups = { disorders: [], findings: [], other: [] };
+    var problemViews = { disorders: false, findings: false, other: false };
     document.getElementById("print").addEventListener("click", function () { window.print(); });
     document.getElementById("sign-out").addEventListener("click", function (event) { event.preventDefault(); sessionStorage.clear(); location.href = "./"; });
-    document.getElementById("problem-toggle").addEventListener("click", function () { showPastProblems = !showPastProblems; renderProblemList(); });
+    ["disorders", "findings", "other"].forEach(function (bucket) { document.getElementById(bucket + "-toggle").addEventListener("click", function () { problemViews[bucket] = !problemViews[bucket]; renderProblemBucket(bucket); }); });
 
     // This starts the authorized SMART session, reads the signed-in Patient and matching Observations, and displays the visit summary.
     FHIR.oauth2.ready().then(loadSummary).catch(function (error) {
@@ -127,7 +128,7 @@
         }).then(function () {
           return searchProblems(client, patientId).then(renderProblems).catch(function (error) {
             if (isExpired(error)) showSessionEnded();
-            else document.getElementById("problem-state").textContent = "We could not load problem information.";
+            else document.getElementById("problem-loading").textContent = "We could not load problem information.";
           });
         });
       });
@@ -141,21 +142,25 @@
       });
     }
 
-    // This lists non-entered-in-error patient problems using FHIR text nodes and gives a spoken empty state.
+    // This divides patient Conditions into explicit disorders, explicit findings, and problems without a stated type.
     function renderProblems(items) {
-      problemRecords = (items || []).filter(function (item) { return item && !hasStatus(item.clinicalStatus || {}, "entered-in-error"); });
-      showPastProblems = false;
-      renderProblemList();
+      problemGroups = { disorders: [], findings: [], other: [] };
+      (items || []).filter(function (item) { return item && !hasStatus(item.clinicalStatus || {}, "entered-in-error"); }).forEach(function (item) { problemGroups[classifyProblem(item)].push(item); });
+      document.getElementById("problem-loading").textContent = "";
+      ["disorders", "findings", "other"].forEach(function (bucket) { problemViews[bucket] = false; renderProblemBucket(bucket); });
     }
 
-    // This displays active problems by default and lets the patient switch to past problems and back.
-    function renderProblemList() {
-      var list = document.getElementById("problem-list"); list.textContent = "";
-      var active = problemRecords.filter(isActiveProblem);
-      var visible = showPastProblems ? problemRecords.filter(function (item) { return !isActiveProblem(item); }) : active;
-      var controls = document.getElementById("problem-controls"); controls.hidden = problemRecords.length === 0;
-      var button = document.getElementById("problem-toggle"); button.textContent = showPastProblems ? "Show active problems" : "Show past problems"; button.setAttribute("aria-pressed", String(showPastProblems));
-      document.getElementById("problem-state").textContent = visible.length ? "" : showPastProblems ? "No past problems are recorded for this patient." : "No active problems are recorded for this patient.";
+    // This shows active problems in one bucket by default and toggles only that bucket's past problems.
+    function renderProblemBucket(bucket) {
+      var key = bucket === "other" ? "other-problems" : bucket;
+      var list = document.getElementById(key + "-list"); list.textContent = "";
+      var records = problemGroups[bucket];
+      var visible = records.filter(function (item) { return problemViews[bucket] ? !isActiveProblem(item) : isActiveProblem(item); });
+      var button = document.getElementById(key + "-toggle");
+      button.hidden = records.length === 0;
+      button.textContent = problemViews[bucket] ? "Show active problems" : "Show past problems";
+      button.setAttribute("aria-pressed", String(problemViews[bucket]));
+      document.getElementById(key + "-state").textContent = visible.length ? "" : problemViews[bucket] ? "No past problems are recorded in this bucket." : "No active problems are recorded in this bucket.";
       visible.forEach(function (item) {
         var li = document.createElement("li"), name = document.createElement("strong");
         name.textContent = codeableText(item.code) || "Problem not named"; li.appendChild(name);
@@ -164,6 +169,9 @@
         list.appendChild(li);
       });
     }
+
+    // This uses explicit type labels in Condition categories or coded display text and keeps unspecified types separate.
+    function classifyProblem(item) { var labels = []; [item.category, item.code].forEach(function (concept) { if (!concept) return; if (concept.text) labels.push(concept.text); (concept.coding || []).forEach(function (coding) { if (coding.display) labels.push(coding.display); }); }); var text = labels.join(" ").toLowerCase(); if (/\b(finding|findings)\b/.test(text)) return "findings"; if (/\b(disorder|disorders)\b/.test(text)) return "disorders"; return "other"; }
 
     // This treats active, recurrence, and relapse Condition statuses as currently active problems.
     function isActiveProblem(item) { var current = item.clinicalStatus || {}; return hasStatus(current, "active") || hasStatus(current, "recurrence") || hasStatus(current, "relapse"); }
