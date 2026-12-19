@@ -182,7 +182,7 @@
     // This selects the newest panel with both components, or the newest separate systolic and diastolic readings.
     function latestFor(definition, groups) {
       if (definition.key !== "bp") return (groups[definition.codes[0]] || [])[0] || null;
-      var panel = (groups["85354-9"] || []).filter(function (item) { return item.valueQuantity || item.part; })[0];
+      var panel = (groups["85354-9"] || []).filter(function (item) { return item.valueQuantity || item.part || item.component && item.component.length; })[0];
       var systolic = (groups["8480-6"] || []).filter(function (item) { return item.valueQuantity || item.part; })[0];
       var diastolic = (groups["8462-4"] || []).filter(function (item) { return item.valueQuantity || item.part; })[0];
       var panelDate = panel ? dateValue(panel) : -Infinity;
