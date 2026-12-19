@@ -90,20 +90,21 @@
     function loadRecord(client) {
       var patientId = client.patient.id;
       var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
-      return Promise.all([client.patient.read(), searchObservations(client, patientId, codes)])
-        .then(function (data) {
-          renderPatient(data[0]);
-          renderObservations(data[1]);
-          document.getElementById("record").hidden = false;
-          document.getElementById("signed-out").hidden = true;
+      return client.patient.read().then(function (patient) {
+        renderPatient(patient);
+        document.getElementById("record").hidden = false;
+        document.getElementById("signed-out").hidden = true;
+        return searchObservations(client, patientId, codes).then(function (observations) {
+          renderObservations(observations);
+        }).catch(function () {
+          showObservationError();
+        }).then(function () {
           document.getElementById("loading").hidden = true;
-        })
-        .catch(function () {
-          document.getElementById("record").hidden = false;
-          document.getElementById("signed-out").hidden = true;
-          document.getElementById("loading").hidden = true;
-          showPageError("We could not load your patient identity. Please try signing in again.");
         });
+      }).catch(function () {
+        document.getElementById("loading").hidden = true;
+        showPageError("We could not load your patient identity. Please try signing in again.");
+      });
     }
 
     // This requests only Observation resources for the authorized patient and requested codes, and reads Bundle entries; the student should see the patient's matching results.
