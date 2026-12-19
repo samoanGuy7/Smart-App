@@ -63,6 +63,10 @@
         <div id="table-wrap" hidden><table><caption>Your most recent test results</caption><thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Normal range</th><th scope="col">Date</th><th scope="col">Previous</th></tr></thead><tbody id="rows"></tbody></table></div>
         <p>This summary is for preparing questions for your doctor. It does not replace medical advice.</p>
       </section>
+      <section aria-labelledby="immunizations-heading"><h2 id="immunizations-heading">Immunizations</h2>
+        <p id="immunization-state" aria-live="polite" role="status">Loading immunization information…</p>
+        <ul id="immunization-list"></ul>
+      </section>
       <button id="print" type="button">Print summary</button> <a id="sign-out" href="./">Sign out</a>
     </div>
     <p id="error" class="error" aria-live="polite" role="alert" hidden></p>
@@ -98,9 +102,38 @@
           showPatient(patient);
           if (isExpired(error)) showSessionEnded();
           else { var state = document.getElementById("result-state"); state.textContent = "We could not load your recent results. Please try signing in again later."; }
+        }).then(function () {
+          return searchImmunizations(client, patientId).then(renderImmunizations).catch(function (error) {
+            if (isExpired(error)) showSessionEnded();
+            else document.getElementById("immunization-state").textContent = "We could not load immunization information.";
+          });
         });
       });
     }
+
+    // This searches Immunization records only for the signed-in patient and asks the student to review vaccine and date details.
+    function searchImmunizations(client, patientId) {
+      return client.request("Immunization?patient=" + encodeURIComponent(patientId) + "&_sort=-date&_count=100", { pageLimit: 3, flat: true }).then(function (result) {
+        if (Array.isArray(result)) return result;
+        return ((result && result.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+      });
+    }
+
+    // This lists vaccine name, administration date, and status using text nodes, with an accessible empty message.
+    function renderImmunizations(items) {
+      var list = document.getElementById("immunization-list"); list.textContent = "";
+      var usable = (items || []).filter(function (item) { return item && item.status !== "entered-in-error"; });
+      document.getElementById("immunization-state").textContent = usable.length ? "" : "No immunization information is recorded for this patient.";
+      usable.forEach(function (item) {
+        var li = document.createElement("li");
+        var vaccine = document.createElement("strong"); vaccine.textContent = codeableText(item.vaccineCode) || "Vaccine not recorded"; li.appendChild(vaccine);
+        li.appendChild(document.createTextNode(" · " + formatDate(item.occurrenceDateTime || item.occurrenceString || "") + " · " + (item.status || "Status not recorded")));
+        list.appendChild(li);
+      });
+    }
+
+    // This reads display text from the Immunization vaccineCode without inserting server text as markup.
+    function codeableText(codeable) { if (!codeable) return ""; if (codeable.text) return codeable.text; var coding = codeable.coding || []; return coding.length ? coding[0].display || coding[0].code || "" : ""; }
 
     // This requests all target LOINC codes in one patient-scoped search, newest first, and follows at most three pages.
     function searchObservations(client, patientId) {
