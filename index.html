@@ -22,6 +22,8 @@
     th, td { border-bottom: 1px solid #cbd9df; text-align: left; vertical-align: top; padding: .75rem .5rem; }
     thead th { background: #edf3f5; } tbody th { font-weight: 650; }
     .flag { font-weight: 700; margin-left: .35rem; } .status { display: block; font-weight: 700; }
+    details { margin-top: .65rem; padding: .75rem; border-radius: .4rem; background: #f3f7f8; }
+    summary { cursor: pointer; font-weight: 700; }
     button, a { font: inherit; } button { border: 0; border-radius: .35rem; background: #075b78; color: white; padding: .65rem 1rem; cursor: pointer; }
     button:hover { background: #06445b; } a { color: #075b78; }
     :focus-visible { outline: 3px solid #d17800; outline-offset: 3px; }
@@ -66,10 +68,12 @@
       <section aria-labelledby="immunizations-heading"><h2 id="immunizations-heading">Immunizations</h2>
         <p id="immunization-state" aria-live="polite" role="status">Loading immunization information…</p>
         <ul id="immunization-list"></ul>
+        <details id="immunization-history" hidden><summary id="immunization-history-summary"></summary><ul id="older-immunizations"></ul></details>
       </section>
       <section aria-labelledby="medications-heading"><h2 id="medications-heading">Medications</h2>
         <p id="medication-state" aria-live="polite" role="status">Loading medication information…</p>
         <ul id="medication-list"></ul>
+        <p><button id="medication-toggle" type="button" aria-pressed="false" hidden>Show other medication records</button></p>
       </section>
       <button id="print" type="button">Print summary</button> <a id="sign-out" href="./">Sign out</a>
     </div>
@@ -85,7 +89,10 @@
     var definitionsByCode = { "85354-9": definitions[0], "8480-6": definitions[0], "8462-4": definitions[0], "13457-7": definitions[1], "2085-9": definitions[2], "8302-2": definitions[3] };
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    var medicationRecords = [];
+    var showOtherMedications = false;
     document.getElementById("print").addEventListener("click", function () { window.print(); });
+    document.getElementById("medication-toggle").addEventListener("click", function () { showOtherMedications = !showOtherMedications; renderMedicationList(); });
     document.getElementById("sign-out").addEventListener("click", function (event) { event.preventDefault(); sessionStorage.clear(); location.href = "./"; });
 
     // This starts the authorized SMART session, reads the signed-in Patient and matching Observations, and displays the visit summary.
@@ -130,10 +137,23 @@
 
     // This lists each requested medication, authored date, and status as text and announces an empty result to screen readers.
     function renderMedications(items) {
+      medicationRecords = (items || []).filter(function (item) { return item && item.status !== "entered-in-error"; });
+      showOtherMedications = false;
+      renderMedicationList();
+    }
+
+    // This shows active medication requests first and lets the patient switch to other recorded requests.
+    function renderMedicationList() {
       var list = document.getElementById("medication-list"); list.textContent = "";
-      var usable = (items || []).filter(function (item) { return item && item.status !== "entered-in-error"; });
-      document.getElementById("medication-state").textContent = usable.length ? "" : "No medication information is recorded for this patient.";
-      usable.forEach(function (item) {
+      var active = medicationRecords.filter(function (item) { return item.status === "active"; });
+      var other = medicationRecords.filter(function (item) { return item.status !== "active"; });
+      var visible = showOtherMedications ? other : active;
+      document.getElementById("medication-state").textContent = visible.length ? "" : showOtherMedications ? "No other medication records are recorded for this patient." : "No active medication records are recorded for this patient.";
+      var button = document.getElementById("medication-toggle");
+      button.hidden = medicationRecords.length === 0;
+      button.textContent = showOtherMedications ? "Show active medications" : "Show other medication records";
+      button.setAttribute("aria-pressed", String(showOtherMedications));
+      visible.forEach(function (item) {
         var li = document.createElement("li"), label = medicationText(item.medicationCodeableConcept) || (item.medicationReference && item.medicationReference.display) || "Medication not recorded";
         var name = document.createElement("strong"); name.textContent = label; li.appendChild(name);
         li.appendChild(document.createTextNode(" · " + formatDate(item.authoredOn || "") + " · " + (item.status || "Status not recorded")));
@@ -154,15 +174,23 @@
 
     // This lists vaccine name, administration date, and status using text nodes, with an accessible empty message.
     function renderImmunizations(items) {
-      var list = document.getElementById("immunization-list"); list.textContent = "";
+      var recent = document.getElementById("immunization-list"), older = document.getElementById("older-immunizations");
+      recent.textContent = ""; older.textContent = "";
       var usable = (items || []).filter(function (item) { return item && item.status !== "entered-in-error"; });
       document.getElementById("immunization-state").textContent = usable.length ? "" : "No immunization information is recorded for this patient.";
-      usable.forEach(function (item) {
-        var li = document.createElement("li");
-        var vaccine = document.createElement("strong"); vaccine.textContent = codeableText(item.vaccineCode) || "Vaccine not recorded"; li.appendChild(vaccine);
-        li.appendChild(document.createTextNode(" · " + formatDate(item.occurrenceDateTime || item.occurrenceString || "") + " · " + (item.status || "Status not recorded")));
-        list.appendChild(li);
-      });
+      usable.slice(0, 3).forEach(function (item) { recent.appendChild(immunizationItem(item)); });
+      usable.slice(3).forEach(function (item) { older.appendChild(immunizationItem(item)); });
+      var history = document.getElementById("immunization-history");
+      history.hidden = usable.length <= 3;
+      document.getElementById("immunization-history-summary").textContent = "Show older immunizations (" + Math.max(0, usable.length - 3) + ")";
+    }
+
+    // This creates one immunization list item with its vaccine, date, and status as plain text.
+    function immunizationItem(item) {
+      var li = document.createElement("li");
+      var vaccine = document.createElement("strong"); vaccine.textContent = codeableText(item.vaccineCode) || "Vaccine not recorded"; li.appendChild(vaccine);
+      li.appendChild(document.createTextNode(" · " + formatDate(item.occurrenceDateTime || item.occurrenceString || "") + " · " + (item.status || "Status not recorded")));
+      return li;
     }
 
     // This reads display text from the Immunization vaccineCode without inserting server text as markup.
