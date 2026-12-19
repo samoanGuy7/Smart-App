@@ -67,6 +67,10 @@
         <p id="immunization-state" aria-live="polite" role="status">Loading immunization information…</p>
         <ul id="immunization-list"></ul>
       </section>
+      <section aria-labelledby="medications-heading"><h2 id="medications-heading">Medications</h2>
+        <p id="medication-state" aria-live="polite" role="status">Loading medication information…</p>
+        <ul id="medication-list"></ul>
+      </section>
       <button id="print" type="button">Print summary</button> <a id="sign-out" href="./">Sign out</a>
     </div>
     <p id="error" class="error" aria-live="polite" role="alert" hidden></p>
@@ -107,9 +111,38 @@
             if (isExpired(error)) showSessionEnded();
             else document.getElementById("immunization-state").textContent = "We could not load immunization information.";
           });
+        }).then(function () {
+          return searchMedications(client, patientId).then(renderMedications).catch(function (error) {
+            if (isExpired(error)) showSessionEnded();
+            else document.getElementById("medication-state").textContent = "We could not load medication information.";
+          });
         });
       });
     }
+
+    // This searches MedicationRequest records only for the signed-in patient and asks the student to review medication and status details.
+    function searchMedications(client, patientId) {
+      return client.request("MedicationRequest?patient=" + encodeURIComponent(patientId) + "&_sort=-authoredon&_count=100", { pageLimit: 3, flat: true }).then(function (result) {
+        if (Array.isArray(result)) return result;
+        return ((result && result.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+      });
+    }
+
+    // This lists each requested medication, authored date, and status as text and announces an empty result to screen readers.
+    function renderMedications(items) {
+      var list = document.getElementById("medication-list"); list.textContent = "";
+      var usable = (items || []).filter(function (item) { return item && item.status !== "entered-in-error"; });
+      document.getElementById("medication-state").textContent = usable.length ? "" : "No medication information is recorded for this patient.";
+      usable.forEach(function (item) {
+        var li = document.createElement("li"), label = medicationText(item.medicationCodeableConcept) || (item.medicationReference && item.medicationReference.display) || "Medication not recorded";
+        var name = document.createElement("strong"); name.textContent = label; li.appendChild(name);
+        li.appendChild(document.createTextNode(" · " + formatDate(item.authoredOn || "") + " · " + (item.status || "Status not recorded")));
+        list.appendChild(li);
+      });
+    }
+
+    // This reads the medication label from the FHIR CodeableConcept without inserting server content as markup.
+    function medicationText(codeable) { if (!codeable) return ""; if (codeable.text) return codeable.text; var coding = codeable.coding || []; return coding.length ? coding[0].display || coding[0].code || "" : ""; }
 
     // This searches Immunization records only for the signed-in patient and asks the student to review vaccine and date details.
     function searchImmunizations(client, patientId) {
