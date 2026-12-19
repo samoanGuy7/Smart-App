@@ -201,7 +201,7 @@
       if (definition.key === "bp") { span.textContent = bloodPressureText(item); return span; }
       var quantity = quantityFor(item, definition.key);
       if (!quantity || quantity.value == null) { span.textContent = "Not recorded"; return span; }
-      span.appendChild(document.createTextNode(String(quantity.value) + (quantity.unit || quantity.code ? " " + (quantity.unit || quantity.code) : "")));
+      span.appendChild(document.createTextNode(formatResultNumber(quantity.value, definition.key) + (quantity.unit || quantity.code ? " " + (quantity.unit || quantity.code) : "")));
       var flag = interpretationFlag(item, definition.key);
       if (flag) { var label = document.createElement("span"); label.className = "flag"; label.textContent = flag; span.appendChild(label); }
       var source = itemSource(item);
@@ -241,7 +241,7 @@
       }
       var nowQ = quantityFor(current, definition.key), oldQ = quantityFor(previous, definition.key);
       if (!nowQ || !oldQ || units(nowQ) !== units(oldQ)) return "No earlier result";
-      return direction(Number(nowQ.value), Number(oldQ.value)) + " from " + quantityText(oldQ);
+      return direction(Number(nowQ.value), Number(oldQ.value)) + " from " + formatResultNumber(oldQ.value, definition.key) + (oldQ.unit || oldQ.code ? " " + (oldQ.unit || oldQ.code) : "");
     }
 
     // This compares the two blood pressure components independently and keeps their recorded units.
@@ -252,6 +252,8 @@
     function quantityText(q) { return q && q.value != null ? String(q.value) + (q.unit || q.code ? " " + (q.unit || q.code) : "") : "Not recorded"; }
     // This chooses a stable unit label from the FHIR quantity fields.
     function units(q) { return q.unit || q.code || ""; }
+    // This rounds cholesterol values to two decimal places while keeping precision for other results.
+    function formatResultNumber(value, key) { var number = Number(value); return (key === "ldl" || key === "hdl") && isFinite(number) ? number.toFixed(2) : String(value); }
     // This finds any supplied normal range and an explicit interpretation flag.
     function rangeText(item) { var source = itemSource(item); var r = source && source.referenceRange && source.referenceRange[0]; if (!r) return "Not recorded"; return "Normal: " + (r.low ? "≥ " + quantityText(r.low) : "") + (r.low && r.high ? " and " : "") + (r.high ? "≤ " + quantityText(r.high) : ""); }
     // This maps H, HH, L, and LL interpretation codes to the required visible words.
