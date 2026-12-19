@@ -73,7 +73,7 @@
       <section aria-labelledby="medications-heading"><h2 id="medications-heading">Medications</h2>
         <p id="medication-state" aria-live="polite" role="status">Loading medication information…</p>
         <ul id="medication-list"></ul>
-        <p><button id="medication-toggle" type="button" aria-pressed="false" hidden>Show other medication records</button></p>
+        <details id="medication-history" hidden><summary id="medication-history-summary"></summary><ul id="other-medication-list"></ul></details>
       </section>
       <button id="print" type="button">Print summary</button> <a id="sign-out" href="./">Sign out</a>
     </div>
@@ -90,9 +90,7 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var medicationRecords = [];
-    var showOtherMedications = false;
     document.getElementById("print").addEventListener("click", function () { window.print(); });
-    document.getElementById("medication-toggle").addEventListener("click", function () { showOtherMedications = !showOtherMedications; renderMedicationList(); });
     document.getElementById("sign-out").addEventListener("click", function (event) { event.preventDefault(); sessionStorage.clear(); location.href = "./"; });
 
     // This starts the authorized SMART session, reads the signed-in Patient and matching Observations, and displays the visit summary.
@@ -142,23 +140,26 @@
       renderMedicationList();
     }
 
-    // This shows active medication requests first and lets the patient switch to other recorded requests.
+    // This keeps active medication requests visible and places other records in an expandable history list.
     function renderMedicationList() {
-      var list = document.getElementById("medication-list"); list.textContent = "";
+      var list = document.getElementById("medication-list"), historyList = document.getElementById("other-medication-list");
+      list.textContent = ""; historyList.textContent = "";
       var active = medicationRecords.filter(function (item) { return item.status === "active"; });
       var other = medicationRecords.filter(function (item) { return item.status !== "active"; });
-      var visible = showOtherMedications ? other : active;
-      document.getElementById("medication-state").textContent = visible.length ? "" : showOtherMedications ? "No other medication records are recorded for this patient." : "No active medication records are recorded for this patient.";
-      var button = document.getElementById("medication-toggle");
-      button.hidden = medicationRecords.length === 0;
-      button.textContent = showOtherMedications ? "Show active medications" : "Show other medication records";
-      button.setAttribute("aria-pressed", String(showOtherMedications));
-      visible.forEach(function (item) {
-        var li = document.createElement("li"), label = medicationText(item.medicationCodeableConcept) || (item.medicationReference && item.medicationReference.display) || "Medication not recorded";
-        var name = document.createElement("strong"); name.textContent = label; li.appendChild(name);
-        li.appendChild(document.createTextNode(" · " + formatDate(item.authoredOn || "") + " · " + (item.status || "Status not recorded")));
-        list.appendChild(li);
-      });
+      document.getElementById("medication-state").textContent = medicationRecords.length ? (active.length ? "" : "No active medication records are recorded for this patient.") : "No medication information is recorded for this patient.";
+      active.forEach(function (item) { list.appendChild(medicationItem(item)); });
+      other.forEach(function (item) { historyList.appendChild(medicationItem(item)); });
+      var history = document.getElementById("medication-history");
+      history.hidden = other.length === 0;
+      document.getElementById("medication-history-summary").textContent = "Show medication history (" + other.length + ")";
+    }
+
+    // This creates a medication list item with its name, authored date, and status as safe text.
+    function medicationItem(item) {
+      var li = document.createElement("li"), label = medicationText(item.medicationCodeableConcept) || (item.medicationReference && item.medicationReference.display) || "Medication not recorded";
+      var name = document.createElement("strong"); name.textContent = label; li.appendChild(name);
+      li.appendChild(document.createTextNode(" · " + formatDate(item.authoredOn || "") + " · " + (item.status || "Status not recorded")));
+      return li;
     }
 
     // This reads the medication label from the FHIR CodeableConcept without inserting server content as markup.
