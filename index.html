@@ -58,12 +58,6 @@
         <div><dt>Name</dt><dd id="name"></dd></div><div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth-date"></dd></div><div><dt>Age</dt><dd id="age"></dd></div>
       </dl></section>
-      <section aria-labelledby="problems-heading"><h2 id="problems-heading">Existing problems</h2>
-        <p id="problem-loading" aria-live="polite" role="status">Loading problem information…</p>
-        <section aria-labelledby="disorders-heading"><h2 id="disorders-heading">Disorders</h2><p id="disorders-state" aria-live="polite" role="status"></p><ul id="disorders-list"></ul><p><button id="disorders-toggle" type="button" aria-pressed="false" hidden>Show past problems</button></p></section>
-        <section aria-labelledby="findings-heading"><h2 id="findings-heading">Findings</h2><p id="findings-state" aria-live="polite" role="status"></p><ul id="findings-list"></ul><p><button id="findings-toggle" type="button" aria-pressed="false" hidden>Show past problems</button></p></section>
-        <section aria-labelledby="other-problems-heading"><h2 id="other-problems-heading">Other problems</h2><p id="other-problems-state" aria-live="polite" role="status"></p><ul id="other-problems-list"></ul><p><button id="other-problems-toggle" type="button" aria-pressed="false" hidden>Show past problems</button></p></section>
-      </section>
       <section aria-labelledby="results-heading"><h2 id="results-heading">Recent results</h2>
         <p id="result-state" aria-live="polite" role="status">Loading your recent results…</p>
         <div id="table-wrap" hidden><table><caption>Your most recent test results</caption><thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Normal range</th><th scope="col">Date</th><th scope="col">Previous</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -90,19 +84,12 @@
     ];
     var definitionsByCode = { "85354-9": definitions[0], "8480-6": definitions[0], "8462-4": definitions[0], "13457-7": definitions[1], "2085-9": definitions[2], "8302-2": definitions[3] };
     var params = new URLSearchParams(location.search);
-    var callbackReceived = params.has("code") || params.has("error") || params.has("state");
-    if (callbackReceived) sessionStorage.setItem("visitready-auth-callback", "pending");
-    var cameBackFromAuth = callbackReceived || sessionStorage.getItem("visitready-auth-callback") === "pending";
-    var problemGroups = { disorders: [], findings: [], other: [] };
-    var problemViews = { disorders: false, findings: false, other: false };
+    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     document.getElementById("print").addEventListener("click", function () { window.print(); });
     document.getElementById("sign-out").addEventListener("click", function (event) { event.preventDefault(); sessionStorage.clear(); location.href = "./"; });
-    ["disorders", "findings", "other"].forEach(function (bucket) { document.getElementById(bucket + "-toggle").addEventListener("click", function () { problemViews[bucket] = !problemViews[bucket]; renderProblemBucket(bucket); }); });
 
     // This starts the authorized SMART session, reads the signed-in Patient and matching Observations, and displays the visit summary.
-    FHIR.oauth2.ready().then(loadSummary).then(function () {
-      sessionStorage.removeItem("visitready-auth-callback");
-    }).catch(function (error) {
+    FHIR.oauth2.ready().then(loadSummary).catch(function (error) {
       if (cameBackFromAuth) showError(error);
     });
 
@@ -129,59 +116,9 @@
             if (isExpired(error)) showSessionEnded();
             else document.getElementById("medication-state").textContent = "We could not load medication information.";
           });
-        }).then(function () {
-          return searchProblems(client, patientId).then(renderProblems).catch(function (error) {
-            if (isExpired(error)) showSessionEnded();
-            else document.getElementById("problem-loading").textContent = "We could not load problem information.";
-          });
         });
       });
     }
-
-    // This searches Condition records only for the signed-in patient and asks the student to review the problem name and clinical status.
-    function searchProblems(client, patientId) {
-      return client.request("Condition?patient=" + encodeURIComponent(patientId) + "&_sort=-onset-date&_count=100", { pageLimit: 3, flat: true }).then(function (result) {
-        if (Array.isArray(result)) return result;
-        return ((result && result.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-      });
-    }
-
-    // This divides patient Conditions into explicit disorders, explicit findings, and problems without a stated type.
-    function renderProblems(items) {
-      problemGroups = { disorders: [], findings: [], other: [] };
-      (items || []).filter(function (item) { return item && !hasStatus(item.clinicalStatus || {}, "entered-in-error"); }).forEach(function (item) { problemGroups[classifyProblem(item)].push(item); });
-      document.getElementById("problem-loading").textContent = "";
-      ["disorders", "findings", "other"].forEach(function (bucket) { problemViews[bucket] = false; renderProblemBucket(bucket); });
-    }
-
-    // This shows active problems in one bucket by default and toggles only that bucket's past problems.
-    function renderProblemBucket(bucket) {
-      var key = bucket === "other" ? "other-problems" : bucket;
-      var list = document.getElementById(key + "-list"); list.textContent = "";
-      var records = problemGroups[bucket];
-      var visible = records.filter(function (item) { return problemViews[bucket] ? !isActiveProblem(item) : isActiveProblem(item); });
-      var button = document.getElementById(key + "-toggle");
-      button.hidden = records.length === 0;
-      button.textContent = problemViews[bucket] ? "Show active problems" : "Show past problems";
-      button.setAttribute("aria-pressed", String(problemViews[bucket]));
-      document.getElementById(key + "-state").textContent = visible.length ? "" : problemViews[bucket] ? "No past problems are recorded in this bucket." : "No active problems are recorded in this bucket.";
-      visible.forEach(function (item) {
-        var li = document.createElement("li"), name = document.createElement("strong");
-        name.textContent = codeableText(item.code) || "Problem not named"; li.appendChild(name);
-        var status = codeableText(item.clinicalStatus);
-        li.appendChild(document.createTextNode(" · " + (status || "Status not recorded")));
-        list.appendChild(li);
-      });
-    }
-
-    // This uses explicit type labels in Condition categories or coded display text and keeps unspecified types separate.
-    function classifyProblem(item) { var labels = []; [item.category, item.code].forEach(function (concept) { if (!concept) return; if (concept.text) labels.push(concept.text); (concept.coding || []).forEach(function (coding) { if (coding.display) labels.push(coding.display); }); }); var text = labels.join(" ").toLowerCase(); if (/\b(finding|findings)\b/.test(text)) return "findings"; if (/\b(disorder|disorders)\b/.test(text)) return "disorders"; return "other"; }
-
-    // This treats active, recurrence, and relapse Condition statuses as currently active problems.
-    function isActiveProblem(item) { var current = item.clinicalStatus || {}; return hasStatus(current, "active") || hasStatus(current, "recurrence") || hasStatus(current, "relapse"); }
-
-    // This checks a Condition CodeableConcept for a particular status code.
-    function hasStatus(codeable, code) { return (codeable.coding || []).some(function (coding) { return coding.code === code; }); }
 
     // This searches MedicationRequest records only for the signed-in patient and asks the student to review medication and status details.
     function searchMedications(client, patientId) {
@@ -413,7 +350,7 @@
     // This shows the specific sign-in-again message and a safe link when authorization has ended.
     function showSessionEnded() { var node = document.getElementById("error"); node.textContent = "Your session has ended. Please sign in again. "; var link = document.createElement("a"); link.href = "./launch.html"; link.textContent = "Sign in again"; node.appendChild(link); node.hidden = false; }
     // This places request errors on the page as text and preserves the signed-in patient identity when available.
-    function showError(error) { sessionStorage.removeItem("visitready-auth-callback"); var node = document.getElementById("error"); if (isExpired(error)) { showSessionEnded(); return; } node.textContent = "Sign-in did not finish. Please start again using the sign-in link."; node.hidden = false; document.getElementById("signed-out").hidden = false; }
+    function showError(error) { var node = document.getElementById("error"); if (isExpired(error)) { showSessionEnded(); return; } node.textContent = "We could not load your visit summary. Please sign in again or try later."; node.hidden = false; if (cameBackFromAuth) document.getElementById("signed-out").hidden = false; }
   </script>
 </body>
 </html>
