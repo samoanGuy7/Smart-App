@@ -57,7 +57,7 @@
     <section id="signed-out" class="signed-out">
       <h1>Prepare for your visit</h1>
       <p>Review recent test results before your appointment.</p>
-      <ul><li><a href="./launch.html">Sign in</a></li><li><a href="./health.html">Health check</a></li></ul>
+      <ul><li><a href="./launch.html">Sign in</a></li><li><a href="./health.html">Health check</a></li></ul>\n      <p class="muted">Clinicians: launch VisitReady from an open patient chart in a connected EHR.</p>
     </section>
     <div id="record" hidden>
       <h1 id="title">Visit summary</h1>
@@ -215,11 +215,12 @@
     function loadSummary(client) {
       fhirClient = client;
       patientId = client.patient.id;
-      var userType = client.getUserType ? client.getUserType() : "";
-      clinicianMode = userType === "Practitioner" || userType === "PractitionerRole";
+      var fhirUserRef = client.getFhirUser ? client.getFhirUser() : (client.user && client.user.fhirUser || "");
+      var userType = client.getUserType ? client.getUserType() : (fhirUserRef.split("/")[0] || "");
+      clinicianMode = userType === "Practitioner" || userType === "PractitionerRole" || /^Practitioner(Role)?\//.test(fhirUserRef);
       document.getElementById("patient-update-section").hidden = clinicianMode;
       document.getElementById("clinician-workspace").hidden = !clinicianMode;
-      clinicianReference = client.user && client.user.fhirUser || (clinicianMode && client.user && client.user.id ? userType + "/" + client.user.id : "");
+      clinicianReference = fhirUserRef || (clinicianMode && client.user && client.user.id ? userType + "/" + client.user.id : "");
       if (!patientId) {
         if (!clinicianMode) throw new Error("The signed-in patient could not be identified.");
         document.getElementById("signed-out").hidden = true;
