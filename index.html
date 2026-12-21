@@ -36,17 +36,11 @@
       tbody th, tbody td { display: grid; grid-template-columns: 8rem 1fr; gap: .5rem; border: 0; padding: .35rem 0; }
       tbody td::before { content: attr(data-label); font-weight: 700; }
     }
-    .record-list { padding-left: 1.4rem; } .record-list li { margin: .55rem 0; }
-    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
-    .form-grid label,.update-form>label { display:block; font-weight:650; margin:.7rem 0; }
-    input,select,textarea { display:block; width:100%; margin-top:.25rem; padding:.6rem; border:1px solid #647d88; border-radius:.3rem; color:#183044; background:white; font:inherit; }
-    textarea { min-height:5rem; resize:vertical; } .help { color:#354e5a; } .action-state { min-height:1.5rem; }
-    @media(max-width:600px) { .form-grid { grid-template-columns:1fr; } }
     @media print {
       @page { size: auto; margin: 12mm; }
       body { background: white; font-size: 12pt; } header { color: #123c50; background: white; padding: 0; border-bottom: 2px solid #123c50; }
       main { max-width: none; margin: .5rem 0; padding: 0; } section { border: 0; padding: .5rem 0; margin: .5rem 0; }
-      button, #sign-out, .signed-out, #full-record, .interactive-section, .clinician-section { display: none !important; } table { font-size: 10pt; }
+      button, #sign-out, .signed-out { display: none !important; } table { font-size: 10pt; }
       tr, section { break-inside: avoid; }
     }
   </style>
@@ -58,7 +52,6 @@
       <h1>Prepare for your visit</h1>
       <p>Review recent test results before your appointment.</p>
       <ul><li><a href="./launch.html">Sign in</a></li><li><a href="./health.html">Health check</a></li></ul>
-      <p class="muted">Clinicians: launch VisitReady from an open patient chart in a connected EHR.</p>
     </section>
     <div id="record" hidden>
       <h1 id="title">Visit summary</h1>
@@ -82,101 +75,6 @@
         <ul id="medication-list"></ul>
         <details id="medication-history" hidden><summary id="medication-history-summary"></summary><ul id="other-medication-list"></ul></details>
       </section>
-      <section id="full-record" aria-labelledby="full-record-heading">
-        <h2 id="full-record-heading">More from your health record</h2>
-        <p id="record-state" aria-live="polite" role="status">Loading information available from your health record…</p>
-        <div id="record-groups"></div>
-      </section>
-      <section id="patient-update-section" class="interactive-section" aria-labelledby="updates-heading">
-        <h2 id="updates-heading">Share an update with your care team</h2>
-        <p class="help">These are patient-reported updates for your care team to review. They do not change a prescription or diagnosis or place a referral order.</p>
-        <div class="form-grid">
-          <form id="patient-note-form" class="update-form"><h3>Note or question</h3>
-            <label for="patient-note">What would you like your care team to know?</label><textarea id="patient-note" required maxlength="4000"></textarea>
-            <button type="submit">Send note for review</button><p id="note-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="blood-pressure-form" class="update-form"><h3>Blood pressure measurement</h3>
-            <p class="help">Enter a measurement you took. It will be marked as patient-reported.</p>
-            <div class="form-grid">
-              <label for="systolic-input">Systolic (top number), mm[Hg]<input id="systolic-input" type="number" min="1" max="400" step="1" required></label>
-              <label for="diastolic-input">Diastolic (bottom number), mm[Hg]<input id="diastolic-input" type="number" min="1" max="300" step="1" required></label>
-            </div><button type="submit">Save measurement for review</button><p id="bp-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="medication-form" class="update-form"><h3>Medication reconciliation</h3>
-            <label for="medication-choice">Medication in your record<select id="medication-choice"><option value="">Choose a medication, or enter one below</option></select></label>
-            <label for="medication-name">Medication name, including one missing from the list<input id="medication-name" type="text" maxlength="200"></label>
-            <label for="medication-use">How are you taking it?<select id="medication-use" required><option value="active">Taking it</option><option value="not-taken">Not taking it</option><option value="different">Taking it differently</option></select></label>
-            <label for="medication-note">Details for your care team (optional)<textarea id="medication-note" maxlength="2000"></textarea></label>
-            <button type="submit">Send medication update for review</button><p id="medication-update-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="problem-form" class="update-form"><h3>Problem list correction</h3>
-            <label for="problem-choice">Problem in your record, if listed<select id="problem-choice"><option value="">Choose a problem or leave this blank</option></select></label>
-            <label for="problem-note">What should your care team review?<textarea id="problem-note" required maxlength="2000"></textarea></label>
-            <button type="submit">Send problem update for review</button><p id="problem-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="referral-form" class="update-form"><h3>Referral request</h3>
-            <label for="referral-target">Practitioner or specialty you would like to see<input id="referral-target" type="text" maxlength="200"></label>
-            <label for="referral-reason">Reason for the request<textarea id="referral-reason" required maxlength="2000"></textarea></label>
-            <button type="submit">Send referral request for review</button><p id="referral-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-        </div>
-      </section>
-      <section id="clinician-workspace" class="clinician-section" aria-labelledby="clinician-heading" hidden>
-        <h2 id="clinician-heading">Clinician workspace</h2>
-        <p id="clinician-welcome" class="muted"></p>
-        <p id="clinician-state" aria-live="polite" role="status">Loading patient updates…</p>
-        <h3>Patient updates for review</h3>
-        <ul id="clinician-patient-updates"></ul>
-        <h3>Patient-reported medication records</h3>
-        <ul id="clinician-medication-reports"></ul>
-        <div class="form-grid">
-          <form id="clinician-note-form" class="update-form">
-            <h3>Document a review note</h3>
-            <label for="clinician-about">Related patient update, if applicable<select id="clinician-about"><option value="">General note</option></select></label>
-            <label for="clinician-note">Review note<textarea id="clinician-note" required maxlength="4000"></textarea></label>
-            <button type="submit">Save clinician note</button>
-            <p id="clinician-note-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="clinician-medication-form" class="update-form">
-            <h3>Record medication reconciliation</h3>
-            <label for="clinician-medication-name">Medication<input id="clinician-medication-name" type="text" required maxlength="200"></label>
-            <label for="clinician-medication-status">Patient's reported use<select id="clinician-medication-status"><option value="active">Taking it</option><option value="not-taken">Not taking it</option></select></label>
-            <label for="clinician-medication-directions">Directions or reconciliation details<textarea id="clinician-medication-directions" maxlength="2000"></textarea></label>
-            <button type="submit">Save medication record</button>
-            <p id="clinician-medication-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="clinician-order-form" class="update-form">
-            <h3>Draft a medication order</h3>
-            <p class="help">Saved as a draft for completion and signing in the EHR.</p>
-            <label for="order-medication">Medication<input id="order-medication" type="text" required maxlength="200"></label>
-            <label for="order-directions">Dose and directions<textarea id="order-directions" required maxlength="2000"></textarea></label>
-            <button type="submit">Save draft medication order</button>
-            <p id="order-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="clinician-condition-form" class="update-form">
-            <h3>Update a problem status</h3>
-            <label for="clinician-condition-choice">Problem<select id="clinician-condition-choice"><option value="">Choose a problem</option></select></label>
-            <label for="clinician-condition-status">Status<select id="clinician-condition-status"><option value="active">Active</option><option value="resolved">Resolved</option></select></label>
-            <button type="submit">Update problem status</button>
-            <p id="clinician-condition-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="clinician-new-condition-form" class="update-form">
-            <h3>Add a problem for confirmation</h3>
-            <p class="help">New problems are saved as unconfirmed for clinical review.</p>
-            <label for="new-condition-name">Problem description<input id="new-condition-name" type="text" required maxlength="300"></label>
-            <button type="submit">Save unconfirmed problem</button>
-            <p id="new-condition-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-          <form id="clinician-referral-form" class="update-form">
-            <h3>Draft a referral</h3>
-            <p class="help">Saved as a draft ServiceRequest for completion and signing in the EHR.</p>
-            <label for="clinician-referral-target">Practitioner or specialty<input id="clinician-referral-target" type="text" required maxlength="200"></label>
-            <label for="clinician-referral-reason">Reason<textarea id="clinician-referral-reason" required maxlength="2000"></textarea></label>
-            <button type="submit">Save draft referral</button>
-            <p id="clinician-referral-state" class="action-state" aria-live="polite" role="status"></p>
-          </form>
-        </div>
-      </section>
       <button id="print" type="button">Print summary</button> <a id="sign-out" href="./">Sign out</a>
     </div>
     <p id="error" class="error" aria-live="polite" role="alert" hidden></p>
@@ -192,18 +90,6 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var medicationRecords = [];
-    var patientId = "", fhirClient = null, currentPatient = null, patientRecord = [], conditionRecords = [], clinicianReference = "", clinicianMode = false;
-    document.getElementById("patient-note-form").addEventListener("submit", submitPatientNote);
-    document.getElementById("blood-pressure-form").addEventListener("submit", submitBloodPressure);
-    document.getElementById("medication-form").addEventListener("submit", submitMedicationReconciliation);
-    document.getElementById("problem-form").addEventListener("submit", submitProblemCorrection);
-    document.getElementById("referral-form").addEventListener("submit", submitReferralRequest);
-    document.getElementById("clinician-note-form").addEventListener("submit", submitClinicianNote);
-    document.getElementById("clinician-medication-form").addEventListener("submit", submitClinicianMedication);
-    document.getElementById("clinician-order-form").addEventListener("submit", submitMedicationOrder);
-    document.getElementById("clinician-condition-form").addEventListener("submit", updateConditionStatus);
-    document.getElementById("clinician-new-condition-form").addEventListener("submit", addUnconfirmedCondition);
-    document.getElementById("clinician-referral-form").addEventListener("submit", submitDraftReferral);
     document.getElementById("print").addEventListener("click", function () { window.print(); });
     document.getElementById("sign-out").addEventListener("click", function (event) { event.preventDefault(); sessionStorage.clear(); location.href = "./"; });
 
@@ -214,33 +100,10 @@
 
     // This reads the Patient and searches Observation for only the authorized patient's requested test codes.
     function loadSummary(client) {
-      fhirClient = client;
-      patientId = client.patient.id;
-      var fhirUserRef = client.getFhirUser ? client.getFhirUser() : (client.user && client.user.fhirUser || "");
-      var userType = client.getUserType ? client.getUserType() : (fhirUserRef.split("/")[0] || "");
-      clinicianMode = userType === "Practitioner" || userType === "PractitionerRole" || /^Practitioner(Role)?\//.test(fhirUserRef);
-      document.getElementById("patient-update-section").hidden = clinicianMode;
-      document.getElementById("clinician-workspace").hidden = !clinicianMode;
-      clinicianReference = fhirUserRef || (clinicianMode && client.user && client.user.id ? userType + "/" + client.user.id : "");
-      if (!patientId) {
-        if (!clinicianMode) throw new Error("The signed-in patient could not be identified.");
-        document.getElementById("signed-out").hidden = true;
-        document.getElementById("record").hidden = false;
-        document.getElementById("title").textContent = "Clinician workspace";
-        document.querySelectorAll("#record > section:not(#clinician-workspace)").forEach(function (section) { section.hidden = true; });
-        document.getElementById("prepared").hidden = true;
-        document.getElementById("clinician-state").textContent = "Open VisitReady from an individual patient's chart in your EHR.";
-        return Promise.resolve();
-      }
+      var patientId = client.patient.id;
+      if (!patientId) throw new Error("The signed-in patient could not be identified.");
       showPatientLoading();
-      var userRequest = clinicianMode && client.user && client.user.read ? client.user.read().catch(function () { return null; }) : Promise.resolve(null);
-      return Promise.all([client.patient.read(), userRequest]).then(function (records) {
-        var patient = records[0], practitioner = records[1];
-        currentPatient = patient;
-        if (clinicianMode) {
-          var clinicianName = practitioner && practitioner.name ? formatName(practitioner) : "your clinician account";
-          document.getElementById("clinician-welcome").textContent = "Signed in as " + clinicianName + ". Updates are scoped to this patient's chart.";
-        }
+      return client.patient.read().then(function (patient) {
         showPatient(patient);
         return searchObservations(client, patientId).then(function (observations) {
           renderResults(observations);
@@ -258,261 +121,8 @@
             if (isExpired(error)) showSessionEnded();
             else document.getElementById("medication-state").textContent = "We could not load medication information.";
           });
-        }).then(function () {
-          return searchConditions(client, patientId).then(renderConditionChoices).catch(function (error) {
-            if (isExpired(error)) showSessionEnded();
-            else document.getElementById("problem-state").textContent = "The problem list could not be loaded. You can still send a general correction request.";
-          });
-        }).then(function () {
-          return searchEverything(client, patientId).then(renderFullRecord).catch(function (error) {
-            if (isExpired(error)) showSessionEnded();
-            else {
-              document.getElementById("record-state").textContent = "This EHR could not load the full health record. The summary sections above are still available.";
-              if (clinicianMode) document.getElementById("clinician-state").textContent = "Patient updates could not be loaded. Confirm this EHR allows the requested chart read access.";
-            }
-          });
         });
       });
-    }
-
-    // This displays patient-authored Communications and medication reports so a clinician can review them in the active chart.
-    function renderClinicianInbox(items) {
-      var updates = document.getElementById("clinician-patient-updates");
-      var medicines = document.getElementById("clinician-medication-reports");
-      var choice = document.getElementById("clinician-about");
-      updates.textContent = ""; medicines.textContent = "";
-      var communications = (items || []).filter(function (x) {
-        return x.resourceType === "Communication" && x.sender && x.sender.reference && x.sender.reference.indexOf("Patient/") === 0;
-      });
-      var reports = (items || []).filter(function (x) {
-        return x.resourceType === "MedicationStatement" && x.informationSource && x.informationSource.reference && x.informationSource.reference.indexOf("Patient/") === 0;
-      });
-      if (!communications.length) { var emptyNote = document.createElement("li"); emptyNote.textContent = "No patient notes or questions were returned."; updates.appendChild(emptyNote); }
-      communications.forEach(function (x) {
-        var option = document.createElement("option"); option.value = x.id || ""; option.textContent = communicationText(x) || "Patient update"; if (x.id) choice.appendChild(option);
-        var li = document.createElement("li"); li.textContent = formatDate(x.sent || x.received || "") + " · " + (communicationText(x) || "Patient update"); updates.appendChild(li);
-      });
-      if (!reports.length) { var emptyMedicine = document.createElement("li"); emptyMedicine.textContent = "No patient-reported medication records were returned."; medicines.appendChild(emptyMedicine); }
-      reports.forEach(function (x) {
-        var li = document.createElement("li");
-        li.textContent = (medicationText(x.medicationCodeableConcept) || (x.medicationReference && x.medicationReference.display) || "Medication not recorded") + " · " + (x.status || "Status not recorded") + " · " + formatDate(x.dateAsserted || "");
-        medicines.appendChild(li);
-      });
-      document.getElementById("clinician-state").textContent = "Review the patient-reported items for this chart. New orders remain drafts until completed in the EHR.";
-    }
-
-    // This reads text payloads from a Communication so the clinician sees patient-entered words safely.
-    function communicationText(item) {
-      return (item.payload || []).map(function (payload) { return payload.contentString || codeableText(payload.contentCodeableConcept) || ""; }).filter(Boolean).join(" · ");
-    }
-
-    // This confirms and creates a clinician-authored resource, then announces success or an expired session.
-    function clinicianCreate(resource, form, stateId, successText) {
-      var state = document.getElementById(stateId);
-      if (!clinicianMode || !patientId || !clinicianReference) { state.textContent = "Sign in from a patient chart with a clinician account to write to the record."; return; }
-      if (!window.confirm("Save this clinician-authored item to the patient's connected health record?")) return;
-      state.textContent = "Saving…";
-      fhirClient.create(resource).then(function () { state.textContent = successText; if (form) form.reset(); }).catch(function (error) {
-        if (isExpired(error)) { state.textContent = "Your session has ended. Please sign in again."; showSessionEnded(); }
-        else state.textContent = "The EHR could not save this item. Check the requested permissions or contact your administrator.";
-      });
-    }
-
-    // This confirms and updates one selected Condition's clinicalStatus while preserving its other recorded fields.
-    function clinicianUpdate(resource, stateId, successText) {
-      var state = document.getElementById(stateId);
-      if (!clinicianMode || !resource || !resource.id) { state.textContent = "Choose a problem from this patient's chart."; return; }
-      if (!window.confirm("Update this problem's status in the patient's health record?")) return;
-      state.textContent = "Updating…";
-      fhirClient.update(resource).then(function () { state.textContent = successText; }).catch(function (error) {
-        if (isExpired(error)) { state.textContent = "Your session has ended. Please sign in again."; showSessionEnded(); }
-        else state.textContent = "The EHR could not update this problem. Check the requested permissions or contact your administrator.";
-      });
-    }
-
-    // This creates a Communication signed by the clinician and optionally relates it to a selected patient update.
-    function submitClinicianNote(event) {
-      event.preventDefault();
-      var text = document.getElementById("clinician-note").value.trim();
-      if (!text) return;
-      var aboutId = document.getElementById("clinician-about").value;
-      var communication = { resourceType: "Communication", status: "completed", subject: { reference: "Patient/" + patientId }, sender: { reference: clinicianReference }, sent: new Date().toISOString(), payload: [{ contentString: text }] };
-      if (aboutId) communication.about = [{ reference: "Communication/" + aboutId }];
-      clinicianCreate(communication, event.currentTarget, "clinician-note-state", "The clinician note was saved.");
-    }
-
-    // This creates a MedicationStatement recording the clinician's medication reconciliation and source.
-    function submitClinicianMedication(event) {
-      event.preventDefault();
-      var name = document.getElementById("clinician-medication-name").value.trim();
-      if (!name) return;
-      var statement = { resourceType: "MedicationStatement", status: document.getElementById("clinician-medication-status").value, subject: { reference: "Patient/" + patientId }, informationSource: { reference: clinicianReference }, dateAsserted: new Date().toISOString(), medicationCodeableConcept: { text: name } };
-      var directions = document.getElementById("clinician-medication-directions").value.trim();
-      if (directions) statement.dosage = [{ text: directions }];
-      clinicianCreate(statement, event.currentTarget, "clinician-medication-state", "The clinician medication reconciliation was saved.");
-    }
-
-    // This creates a draft MedicationRequest from the clinician's medication and directions fields for later EHR completion.
-    function submitMedicationOrder(event) {
-      event.preventDefault();
-      var name = document.getElementById("order-medication").value.trim(), directions = document.getElementById("order-directions").value.trim();
-      if (!name || !directions) return;
-      var request = { resourceType: "MedicationRequest", status: "draft", intent: "order", subject: { reference: "Patient/" + patientId }, requester: { reference: clinicianReference }, authoredOn: new Date().toISOString(), medicationCodeableConcept: { text: name }, dosageInstruction: [{ text: directions }] };
-      clinicianCreate(request, event.currentTarget, "order-state", "The draft medication order was saved. Complete and sign it in the EHR.");
-    }
-
-    // This updates the selected Condition to active or resolved using the clinician's chart-scoped permission.
-    function updateConditionStatus(event) {
-      event.preventDefault();
-      var id = document.getElementById("clinician-condition-choice").value;
-      var condition = conditionRecords.filter(function (x) { return x.id === id; })[0];
-      if (!condition) { document.getElementById("clinician-condition-state").textContent = "Choose a problem from this patient's chart."; return; }
-      var status = document.getElementById("clinician-condition-status").value;
-      condition.clinicalStatus = { coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-clinical", code: status, display: status === "resolved" ? "Resolved" : "Active" }] };
-      clinicianUpdate(condition, "clinician-condition-state", "The problem status was updated.");
-    }
-
-    // This creates a new Condition marked unconfirmed so it is visible for clinician verification.
-    function addUnconfirmedCondition(event) {
-      event.preventDefault();
-      var description = document.getElementById("new-condition-name").value.trim();
-      if (!description) return;
-      var condition = { resourceType: "Condition", clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-clinical", code: "active", display: "Active" }] }, verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-ver-status", code: "unconfirmed", display: "Unconfirmed" }] }, category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-category", code: "problem-list-item", display: "Problem List Item" }] }], code: { text: description }, subject: { reference: "Patient/" + patientId }, recorder: { reference: clinicianReference }, recordedDate: new Date().toISOString() };
-      clinicianCreate(condition, event.currentTarget, "new-condition-state", "The unconfirmed problem was saved for clinical review.");
-    }
-
-    // This creates a draft ServiceRequest for a referral that the clinician can complete and sign in the EHR.
-    function submitDraftReferral(event) {
-      event.preventDefault();
-      var target = document.getElementById("clinician-referral-target").value.trim(), reason = document.getElementById("clinician-referral-reason").value.trim();
-      if (!target || !reason) return;
-      var referral = { resourceType: "ServiceRequest", status: "draft", intent: "order", subject: { reference: "Patient/" + patientId }, requester: { reference: clinicianReference }, authoredOn: new Date().toISOString(), code: { text: "Referral to " + target }, reasonCode: [{ text: reason }] };
-      clinicianCreate(referral, event.currentTarget, "clinician-referral-state", "The draft referral was saved. Complete and sign it in the EHR.");
-    }
-
-    // This searches Condition records for the signed-in patient so a correction can point to a listed problem.
-    function searchConditions(client,id) {
-      return client.request("Condition?patient="+encodeURIComponent(id)+"&_count=100",{pageLimit:3,flat:true}).then(function(r){return Array.isArray(r)?r:((r&&r.entry)||[]).map(function(e){return e.resource;}).filter(Boolean);});
-    }
-
-    // This rebuilds the problem selector from Condition codes using safe option text.
-    function renderConditionChoices(items) {
-      conditionRecords = (items || []).filter(function (x) { return x && x.id && x.status !== "entered-in-error"; });
-      [["problem-choice", "Choose a problem or leave this blank"], ["clinician-condition-choice", "Choose a problem"]].forEach(function (target) {
-        var select = document.getElementById(target[0]); select.textContent = "";
-        var first = document.createElement("option"); first.value = ""; first.textContent = target[1]; select.appendChild(first);
-        conditionRecords.forEach(function (x) {
-          var option = document.createElement("option"); option.value = x.id; option.textContent = codeableText(x.code) || "Problem recorded"; select.appendChild(option);
-        });
-      });
-    }
-
-    // This requests Patient/$everything for the authorized patient and follows pages for the broader record view.
-    function searchEverything(client,id) {
-      return client.request("Patient/"+encodeURIComponent(id)+"/$everything?_count=100",{pageLimit:20,flat:true}).then(function(r){return Array.isArray(r)?r:((r&&r.entry)||[]).map(function(e){return e.resource;}).filter(Boolean);});
-    }
-
-    // This groups returned resources by FHIR type and puts readable text summaries on the page.
-    function renderFullRecord(items) {
-      patientRecord=(items||[]).filter(function(x){return x&&x.resourceType;});
-      var groups={}, host=document.getElementById("record-groups"); host.textContent="";
-      patientRecord.forEach(function(x){(groups[x.resourceType]||(groups[x.resourceType]=[])).push(x);});
-      var types=Object.keys(groups).sort();
-      if(!types.length){document.getElementById("record-state").textContent="No additional information was returned for this patient.";return;}
-      document.getElementById("record-state").textContent="Showing "+patientRecord.length+" records available to this app from the connected EHR.";
-      types.forEach(function(type){
-        var d=document.createElement("details"),s=document.createElement("summary"),ul=document.createElement("ul");
-        s.textContent=type+" ("+groups[type].length+")"; ul.className="record-list";
-        groups[type].forEach(function(x){var li=document.createElement("li");li.textContent=resourceSummary(x);ul.appendChild(li);});
-        d.appendChild(s);d.appendChild(ul);host.appendChild(d);
-      });
-      var returnedConditions = patientRecord.filter(function (x) { return x.resourceType === "Condition"; });\n      if (returnedConditions.length) renderConditionChoices(returnedConditions);\n      if (clinicianMode) renderClinicianInbox(patientRecord);
-    }
-
-    // This reads common FHIR labels, values, dates, and statuses without treating server data as HTML.
-    function resourceSummary(x) {
-      var p=[],label=codeableText(x.code)||codeableText(x.type)||x.title||x.description||x.resourceType;
-      if(label)p.push(label);
-      var med=medicationText(x.medicationCodeableConcept)||(x.medicationReference&&x.medicationReference.display)||"";
-      if(med)p.push(med);
-      var vaccine=codeableText(x.vaccineCode);if(vaccine)p.push(vaccine);
-      var date=x.effectiveDateTime||x.effectivePeriod&&x.effectivePeriod.start||x.authoredOn||x.recordedDate||x.date||x.issued||x.onsetDateTime||x.period&&x.period.start||x.created;
-      if(date)p.push(formatDate(date));
-      if(x.valueQuantity&&x.valueQuantity.value!=null)p.push(quantityText(x.valueQuantity));
-      if(x.status)p.push("Status: "+x.status);
-      return p.join(" · ")||x.resourceType+" record";
-    }
-
-    // This adds the signed-in patient's medication requests to the reconciliation selector as safe text.
-    function populateMedicationChoices() {
-      var select=document.getElementById("medication-choice"); select.textContent="";
-      var first=document.createElement("option");first.value="";first.textContent="Choose a medication, or enter one below";select.appendChild(first);
-      medicationRecords.forEach(function(x){if(!x.id)return;var o=document.createElement("option");o.value=x.id;o.textContent=medicationText(x.medicationCodeableConcept)||(x.medicationReference&&x.medicationReference.display)||"Medication not recorded";select.appendChild(o);});
-    }
-
-    // This confirms and creates one patient-reported resource, then shows success or a plain-language error.
-    function createPatientReport(resource,form,stateId,successText) {
-      if(!fhirClient||!patientId){document.getElementById(stateId).textContent="Your session has ended. Please sign in again.";return;}
-      if(!window.confirm("Send this patient-reported update to the connected health record for your care team to review?"))return;
-      var state=document.getElementById(stateId);state.textContent="Sending your update…";
-      fhirClient.create(resource).then(function(){state.textContent=successText;if(form)form.reset();}).catch(function(error){
-        if(isExpired(error)){state.textContent="Your session has ended. Please sign in again.";showSessionEnded();}
-        else state.textContent="We could not save this update. Please try later or contact your care team.";
-      });
-    }
-
-    // This creates a Communication containing the patient's note and identifies the signed-in Patient.
-    function submitPatientNote(event) {
-      event.preventDefault();var message=document.getElementById("patient-note").value.trim();if(!message)return;
-      createPatientReport(patientCommunication(message,[]),event.currentTarget,"note-state","Your note was saved for your care team to review.");
-    }
-
-    // This creates a preliminary Observation panel from the patient's systolic and diastolic measurement fields.
-    function submitBloodPressure(event) {
-      event.preventDefault();var s=Number(document.getElementById("systolic-input").value),d=Number(document.getElementById("diastolic-input").value);
-      if(!isFinite(s)||!isFinite(d)||s<=0||d<=0){document.getElementById("bp-state").textContent="Enter a valid systolic and diastolic measurement.";return;}
-      var observation={resourceType:"Observation",status:"preliminary",
-        category:[{coding:[{system:"http://terminology.hl7.org/CodeSystem/observation-category",code:"vital-signs",display:"Vital Signs"}]}],
-        code:{coding:[{system:"http://loinc.org",code:"85354-9",display:"Blood pressure panel"}]},
-        subject:{reference:"Patient/"+patientId},performer:[{reference:"Patient/"+patientId}],effectiveDateTime:new Date().toISOString(),
-        component:[
-          {code:{coding:[{system:"http://loinc.org",code:"8480-6",display:"Systolic blood pressure"}]},valueQuantity:{value:s,unit:"mm[Hg]",system:"http://unitsofmeasure.org",code:"mm[Hg]"}},
-          {code:{coding:[{system:"http://loinc.org",code:"8462-4",display:"Diastolic blood pressure"}]},valueQuantity:{value:d,unit:"mm[Hg]",system:"http://unitsofmeasure.org",code:"mm[Hg]"}}
-        ],note:[{text:"Patient-reported measurement submitted for care-team review."}]};
-      createPatientReport(observation,event.currentTarget,"bp-state","Your blood pressure measurement was saved as patient-reported for review.");
-    }
-
-    // This creates a MedicationStatement with the selected or typed medicine and the patient's reported use.
-    function submitMedicationReconciliation(event) {
-      event.preventDefault();var id=document.getElementById("medication-choice").value,name=document.getElementById("medication-name").value.trim();
-      var selected=medicationRecords.filter(function(x){return x.id===id;})[0];
-      if(!selected&&!name){document.getElementById("medication-update-state").textContent="Choose a medication or enter its name.";return;}
-      var use=document.getElementById("medication-use").value;
-      var statement={resourceType:"MedicationStatement",status:use==="not-taken"?"not-taken":"active",subject:{reference:"Patient/"+patientId},informationSource:{reference:"Patient/"+patientId},dateAsserted:new Date().toISOString()};
-      if(selected){if(selected.medicationCodeableConcept)statement.medicationCodeableConcept=selected.medicationCodeableConcept;else if(selected.medicationReference)statement.medicationReference=selected.medicationReference;statement.basedOn=[{reference:"MedicationRequest/"+selected.id}];}
-      else statement.medicationCodeableConcept={text:name};
-      var note=document.getElementById("medication-note").value.trim();if(use==="different")note=(note?note+" ":"")+"Patient reports taking this medication differently from the record.";if(note)statement.note=[{text:note}];
-      createPatientReport(statement,event.currentTarget,"medication-update-state","Your medication reconciliation was saved for your care team to review.");
-    }
-
-    // This sends a Communication related to an optional Condition so the care team can review a problem correction.
-    function submitProblemCorrection(event) {
-      event.preventDefault();var note=document.getElementById("problem-note").value.trim();if(!note)return;
-      var id=document.getElementById("problem-choice").value,about=id?[{reference:"Condition/"+id}]:[];
-      createPatientReport(patientCommunication("Problem-list update request: "+note,about),event.currentTarget,"problem-state","Your problem-list update request was saved for your care team to review.");
-    }
-
-    // This sends a referral request message to the patient's listed care team without placing a clinician order.
-    function submitReferralRequest(event) {
-      event.preventDefault();var target=document.getElementById("referral-target").value.trim(),reason=document.getElementById("referral-reason").value.trim();if(!reason)return;
-      createPatientReport(patientCommunication("Referral request"+(target?" for "+target:"")+": "+reason,[]),event.currentTarget,"referral-state","Your referral request was saved for your care team to review.");
-    }
-
-    // This creates a patient-authored Communication and addresses it to listed general practitioners when available.
-    function patientCommunication(message,about) {
-      var recipients=(currentPatient&&currentPatient.generalPractitioner||[]).filter(function(x){return x&&x.reference;});
-      var c={resourceType:"Communication",status:"completed",subject:{reference:"Patient/"+patientId},sender:{reference:"Patient/"+patientId},sent:new Date().toISOString(),payload:[{contentString:message}]};
-      if(about&&about.length)c.about=about;if(recipients.length)c.recipient=recipients;return c;
     }
 
     // This searches MedicationRequest records only for the signed-in patient and asks the student to review medication and status details.
@@ -526,7 +136,6 @@
     // This lists each requested medication, authored date, and status as text and announces an empty result to screen readers.
     function renderMedications(items) {
       medicationRecords = (items || []).filter(function (item) { return item && item.status !== "entered-in-error"; });
-      populateMedicationChoices();
       showOtherMedications = false;
       renderMedicationList();
     }
