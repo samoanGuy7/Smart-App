@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VisitReady | Visit summary</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     :root { color-scheme: light; font-family: system-ui, sans-serif; color: #183044; background: #f3f7f8; }
     * { box-sizing: border-box; }
@@ -36,6 +37,9 @@
       tbody th, tbody td { display: grid; grid-template-columns: 8rem 1fr; gap: .5rem; border: 0; padding: .35rem 0; }
       tbody td::before { content: attr(data-label); font-weight: 700; }
     }
+    #qr { display: none; width: max-content; max-width: 100%; margin: .75rem 0; padding: .75rem; background: white; border: 1px solid #cbd9df; }
+    #qr img, #qr canvas { max-width: 100%; height: auto; }
+    .share-link { width: 100%; min-height: 5rem; margin-top: .4rem; padding: .6rem; font: inherit; }
     @media print {
       @page { size: auto; margin: 12mm; }
       body { background: white; font-size: 12pt; } header { color: #123c50; background: white; padding: 0; border-bottom: 2px solid #123c50; }
@@ -75,6 +79,16 @@
         <ul id="medication-list"></ul>
         <details id="medication-history" hidden><summary id="medication-history-summary"></summary><ul id="other-medication-list"></ul></details>
       </section>
+      <section id="share-section" aria-labelledby="share-heading">
+        <h2 id="share-heading">Share this summary</h2>
+        <p class="muted">Create a SMART Health Link and QR code for this patient's demographics, recent results, recent immunizations, and active medication records. The encrypted file is hosted on a public demo service. Anyone who receives the link or QR code can open the shared summary, so share it only with someone you trust.</p>
+        <p><button id="share" type="button" disabled>Create share link and QR code</button></p>
+        <p id="share-status" class="muted" aria-live="polite" role="status">Loading the summary for sharing…</p>
+        <label for="share-link" id="share-link-label" hidden>Share link (copy or send this link)</label>
+        <textarea id="share-link" class="share-link" hidden readonly rows="3"></textarea>
+        <p><button id="copy-share-link" type="button" hidden>Copy share link</button></p>
+        <div id="qr" role="img" aria-label="QR code for the SMART Health Link"></div>
+      </section>
       <button id="print" type="button">Print summary</button> <a id="sign-out" href="./">Sign out</a>
     </div>
     <p id="error" class="error" aria-live="polite" role="alert" hidden></p>
@@ -90,6 +104,15 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var medicationRecords = [];
+    var shareData = { patient: null, observations: [], immunizations: [], medications: [] };
+    document.getElementById("share").addEventListener("click", function (event) {
+      var button = event.currentTarget;
+      button.disabled = true;
+      createHealthLink(shareData).catch(function (error) {
+        document.getElementById("share-status").textContent = error.message || "We could not create a share link. Please try again later.";
+      }).finally(function () { button.disabled = false; });
+    });
+    document.getElementById("copy-share-link").addEventListener("click", copyHealthLink);
     document.getElementById("print").addEventListener("click", function () { window.print(); });
     document.getElementById("sign-out").addEventListener("click", function (event) { event.preventDefault(); sessionStorage.clear(); location.href = "./"; });
 
@@ -104,23 +127,30 @@
       if (!patientId) throw new Error("The signed-in patient could not be identified.");
       showPatientLoading();
       return client.patient.read().then(function (patient) {
+        shareData.patient = patient;
         showPatient(patient);
         return searchObservations(client, patientId).then(function (observations) {
           renderResults(observations);
         }).catch(function (error) {
+          shareData.observations = [];
           showPatient(patient);
           if (isExpired(error)) showSessionEnded();
           else { var state = document.getElementById("result-state"); state.textContent = "We could not load your recent results. Please try signing in again later."; }
         }).then(function () {
           return searchImmunizations(client, patientId).then(renderImmunizations).catch(function (error) {
+            shareData.immunizations = [];
             if (isExpired(error)) showSessionEnded();
             else document.getElementById("immunization-state").textContent = "We could not load immunization information.";
           });
         }).then(function () {
           return searchMedications(client, patientId).then(renderMedications).catch(function (error) {
+            shareData.medications = [];
             if (isExpired(error)) showSessionEnded();
             else document.getElementById("medication-state").textContent = "We could not load medication information.";
           });
+        }).then(function () {
+          document.getElementById("share").disabled = !shareData.patient;
+          document.getElementById("share-status").textContent = shareData.patient ? "Your summary is ready to share." : "There is no patient summary to share.";
         });
       });
     }
@@ -136,6 +166,7 @@
     // This lists each requested medication, authored date, and status as text and announces an empty result to screen readers.
     function renderMedications(items) {
       medicationRecords = (items || []).filter(function (item) { return item && item.status !== "entered-in-error"; });
+      shareData.medications = medicationRecords.filter(function (item) { return item.status === "active"; });
       showOtherMedications = false;
       renderMedicationList();
     }
@@ -178,6 +209,7 @@
       var recent = document.getElementById("immunization-list"), older = document.getElementById("older-immunizations");
       recent.textContent = ""; older.textContent = "";
       var usable = (items || []).filter(function (item) { return item && item.status !== "entered-in-error"; });
+      shareData.immunizations = usable.slice(0, 3);
       document.getElementById("immunization-state").textContent = usable.length ? "" : "No immunization information is recorded for this patient.";
       usable.slice(0, 3).forEach(function (item) { recent.appendChild(immunizationItem(item)); });
       usable.slice(3).forEach(function (item) { older.appendChild(immunizationItem(item)); });
@@ -223,9 +255,12 @@
       var state = document.getElementById("result-state");
       state.textContent = hasAny ? "" : "This sandbox patient has no matching results.";
       var tbody = document.getElementById("rows"); tbody.textContent = "";
+      shareData.observations = [];
       definitions.forEach(function (definition) {
         var current = latestFor(definition, groups);
         var previous = previousFor(definition, groups, current);
+        addSharedObservations(current);
+        addSharedObservations(previous);
         tbody.appendChild(makeRow(definition, current, previous));
       });
       document.getElementById("table-wrap").hidden = false;
@@ -365,6 +400,162 @@
     function dateValue(item) { var value = dateString(item); var parsed = value ? Date.parse(value) : 0; return isNaN(parsed) ? 0 : parsed; }
     // This formats an observation date as a short human-readable date.
     function formatDate(value) { if (!value) return "Not recorded"; var date = new Date(value); return isNaN(date.getTime()) ? "Not recorded" : new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).format(date); }
+
+    // This gathers the exact Observation resources used for the visible current and previous result rows.
+    function addSharedObservations(item) {
+      if (!item) return;
+      var resources = [];
+      if (item.panel) resources.push(item.panel);
+      if (item.parent) resources.push(item.parent);
+      if (item.systolicSource) resources.push(item.systolicSource);
+      if (item.diastolicSource) resources.push(item.diastolicSource);
+      if (!resources.length && item.resourceType === "Observation") resources.push(item);
+      resources.forEach(function (resource) {
+        if (resource.resourceType !== "Observation") return;
+        var identity = resource.id || JSON.stringify(resource);
+        if (!shareData.observations.some(function (other) { return (other.id || JSON.stringify(other)) === identity; })) shareData.observations.push(resource);
+      });
+    }
+
+    // This encrypts the summary as a SMART Health Link, uploads only ciphertext to the demo host, and displays a QR code.
+    async function createHealthLink(data) {
+      if (!data || !data.patient) throw new Error("The patient summary is not ready yet.");
+      if (typeof QRCode === "undefined") throw new Error("The QR code library did not load. Refresh the page and try again.");
+      var status = document.getElementById("share-status");
+      status.textContent = "Encrypting the summary…";
+      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      var bundle = buildSharedBundle(data);
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var key = base64url(keyBytes);
+      var encrypted = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
+        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+        .encrypt(keyBytes);
+
+      status.textContent = "Uploading the encrypted summary…";
+      var created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+      if (!created.ok) throw new Error("The share service could not create a link (" + created.status + ").");
+      var shl = await created.json();
+      if (!shl || !shl.id || !shl.managementToken) throw new Error("The share service returned an incomplete link.");
+
+      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
+        method: "POST",
+        headers: { "content-type": "application/fhir+json", authorization: "Bearer " + shl.managementToken },
+        body: encrypted
+      });
+      if (!uploaded.ok) throw new Error("The encrypted summary could not be uploaded (" + uploaded.status + ").");
+
+      var payload = { url: "https://api.vaxx.link/api/shl/" + shl.id, key: key, label: "VisitReady patient summary" };
+      var shlink = "shlink:/" + base64url(JSON.stringify(payload));
+      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
+      var linkBox = document.getElementById("share-link");
+      linkBox.value = viewer;
+      linkBox.hidden = false;
+      document.getElementById("share-link-label").hidden = false;
+      document.getElementById("copy-share-link").hidden = false;
+      await drawQr(viewer);
+      status.textContent = "Scan the QR code or copy the link to share this summary.";
+    }
+
+    // This draws a scannable QR image for the complete SMART Health Link viewer URL.
+    function drawQr(text) {
+      var holder = document.getElementById("qr");
+      holder.style.display = "block";
+      holder.textContent = "";
+      new QRCode(holder, { text: text, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M });
+    }
+
+    // This copies the generated viewer URL when clipboard access is available and leaves it selectable otherwise.
+    function copyHealthLink() {
+      var box = document.getElementById("share-link");
+      if (!box.value) return;
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        box.focus();
+        box.select();
+        document.getElementById("share-status").textContent = "The link is selected. Copy it with your keyboard.";
+        return;
+      }
+      navigator.clipboard.writeText(box.value).then(function () {
+        document.getElementById("share-status").textContent = "The share link was copied.";
+      }).catch(function () {
+        box.focus();
+        box.select();
+        document.getElementById("share-status").textContent = "The link is selected. Copy it with your keyboard.";
+      });
+    }
+
+    // This creates a FHIR document bundle containing only the patient's displayed summary resources.
+    function buildSharedBundle(data) {
+      var patientSummary = {
+        resourceType: "Patient",
+        id: data.patient.id,
+        name: [{ use: "official", text: formatName(data.patient) }],
+        gender: data.patient.gender,
+        birthDate: data.patient.birthDate
+      };
+      var copied = copyShareResources([patientSummary].concat(data.observations || [], data.immunizations || [], data.medications || []));
+      var patientEntry = copied.entries.filter(function (entry) { return entry.resource.resourceType === "Patient"; })[0];
+      if (!patientEntry) throw new Error("The patient summary could not be assembled.");
+      var observations = copied.entries.filter(function (entry) { return entry.resource.resourceType === "Observation"; });
+      var immunizations = copied.entries.filter(function (entry) { return entry.resource.resourceType === "Immunization"; });
+      var medications = copied.entries.filter(function (entry) { return entry.resource.resourceType === "MedicationRequest"; });
+      var now = new Date().toISOString();
+      var composition = {
+        resourceType: "Composition", id: crypto.randomUUID(), status: "final",
+        type: { text: "VisitReady patient summary" }, subject: { reference: patientEntry.fullUrl },
+        date: now, title: "VisitReady patient summary", author: [{ display: "VisitReady" }],
+        section: [
+          shareSection("Recent test results", "30954-2", observations),
+          shareSection("Recent immunizations", "11369-6", immunizations),
+          shareSection("Active medications", "10160-0", medications)
+        ]
+      };
+      return { resourceType: "Bundle", type: "document", timestamp: now, entry: [{ fullUrl: "urn:uuid:" + composition.id, resource: composition }].concat(copied.entries) };
+    }
+
+    // This copies resources without changing the live summary and rewrites references between the copied resources.
+    function copyShareResources(resources) {
+      var entries = [], referenceMap = Object.create(null), seen = Object.create(null);
+      (resources || []).filter(Boolean).forEach(function (resource) {
+        var key = resource.resourceType + "/" + (resource.id || "");
+        if (resource.id && seen[key]) return;
+        var copy = JSON.parse(JSON.stringify(resource));
+        var originalId = copy.id;
+        copy.id = crypto.randomUUID();
+        var fullUrl = "urn:uuid:" + copy.id;
+        if (originalId) { seen[key] = true; referenceMap[key] = fullUrl; }
+        entries.push({ fullUrl: fullUrl, resource: copy });
+      });
+      entries.forEach(function (entry) { rewriteShareReferences(entry.resource, referenceMap); });
+      return { entries: entries };
+    }
+
+    // This updates references in copied resources so they point to other resources in the shared bundle.
+    function rewriteShareReferences(value, referenceMap) {
+      if (!value || typeof value !== "object") return;
+      if (Array.isArray(value)) { value.forEach(function (item) { rewriteShareReferences(item, referenceMap); }); return; }
+      if (typeof value.reference === "string" && referenceMap[value.reference]) value.reference = referenceMap[value.reference];
+      Object.keys(value).forEach(function (key) { if (key !== "reference") rewriteShareReferences(value[key], referenceMap); });
+    }
+
+    // This creates a coded document section and shows an explicit empty-reason when no records are available.
+    function shareSection(title, code, entries) {
+      var section = { title: title, code: { coding: [{ system: "http://loinc.org", code: code, display: title }] } };
+      if (entries.length) section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      else section.emptyReason = { text: "No information recorded" };
+      return section;
+    }
+
+    // This encodes a random key or link payload using the base64url format required by SMART Health Links.
+    function base64url(value) {
+      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      var binary = "";
+      bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    }
 
     // This reads the Patient name list defensively and shows the official, text, or given and family name.
     function formatName(patient) { var names = Array.isArray(patient.name) ? patient.name : []; var name = names.filter(function (n) { return n.use === "official"; })[0] || names.filter(function (n) { return n.text; })[0] || names[0]; if (!name) return "Name not recorded"; if (name.text) return name.text; return ((Array.isArray(name.given) ? name.given.join(" ") : "") + " " + (name.family || "")).trim() || "Name not recorded"; }
