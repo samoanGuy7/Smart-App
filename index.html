@@ -266,7 +266,10 @@
         }).then(function () {
           return searchEverything(client, patientId).then(renderFullRecord).catch(function (error) {
             if (isExpired(error)) showSessionEnded();
-            else document.getElementById("record-state").textContent = "This EHR could not load the full health record. The summary sections above are still available.";
+            else {
+              document.getElementById("record-state").textContent = "This EHR could not load the full health record. The summary sections above are still available.";
+              if (clinicianMode) document.getElementById("clinician-state").textContent = "Patient updates could not be loaded. Confirm this EHR allows the requested chart read access.";
+            }
           });
         });
       });
