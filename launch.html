@@ -36,7 +36,7 @@
       document.getElementById("error").textContent = "Open VisitReady from a patient's chart in your EHR. The patient sandbox sign-in is not a clinician sign-in.";
     } else {
       var issuer = clinicianLaunch ? launchParams.get("iss") : sandboxIss;
-      var publicClientId = clinicianLaunch ? (launchParams.get("client_id") || "my_web_app") : "my_web_app";
+      // The EHR must register this public client ID and exact redirect URI for clinician launches.\n      var publicClientId = clinicianLaunch ? (launchParams.get("client_id") || "my_web_app") : "my_web_app";
       if (clinicianLaunch) {
         document.querySelector("h1").textContent = "Starting clinician sign-in…";
         document.querySelector("main p").textContent = "Your EHR is signing you in and will return you to the selected patient's chart.";
