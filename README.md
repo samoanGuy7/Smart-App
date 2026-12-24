@@ -1,31 +1,45 @@
 # SMART Patient App
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
+A patient-facing SMART on FHIR demo hosted on GitHub Pages. It displays a patient summary and can create a SMART Health Link from selected records.
+
+## Start here
+
+Open the [My Summary app](https://raustell01.github.io/FIHRAppRA/index.html).
+
+1. Select **Sign in**. The app opens the SMART Health IT R4 sandbox.
+2. Select a sample patient if prompted and authorize access if asked.
+3. The browser returns to My Summary with the available patient records.
+
+You can also start sign-in directly at [launch.html](https://raustell01.github.io/FIHRAppRA/launch.html).
+
+## Sandbox settings
+
+The app is configured in `launch.html` for a patient standalone launch against the SMART Health IT R4 sandbox. The sandbox address is constructed in the file, the client ID is `my_web_app`, and the redirect URI is `index.html`. The demo does not require a client secret or a separately registered app. Use a sandbox sample patient. No personal health system account is needed.
+
+The sign-in request includes patient, allergy, condition, medication request, immunization, observation and coverage read scopes. Available records depend on the sample patient and permissions granted. The app also queries family history and procedures, which may be unavailable with the current scopes.
+
+## Quick reviewer check
+
+After signing in, expand **Allergies** and uncheck one available record. If a record is present, its checkbox should clear and **Select all records** should reflect the partial selection. If no allergies are listed, try another populated section or select a different sandbox patient.
+
+For a hosting-only check, open [Health Check](https://raustell01.github.io/FIHRAppRA/health.html) and confirm that the page loads.
+
+## Health link demo
+
+**Create health link** builds the summary in the browser, encrypts it and uploads the encrypted file to the public [SHL demo service](https://api.vaxx.link). The app displays a QR code and viewer link. Use sandbox data for this demonstration. The [SMART Health Link viewer](https://viewer.tcpdev.org/) can open the generated link.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Shows an International Patient Summary and can create a SMART Health Link. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
-| `health.html` | Static hosting smoke check. |
-| `.nojekyll` | Serves the files as-is on GitHub Pages. |
-| `README.md` | Publishing instructions and how to sign in. |
+| `index.html` | Home page, authorization return target, summary, record selection and health link creation |
+| `launch.html` | Starts SMART patient authorization |
+| `health.html` | Static hosting check |
+| `.nojekyll` | Disables Jekyll processing on GitHub Pages |
+| `README.md` | Setup and review instructions |
 
-## Publish and verify
+## Publish
 
-1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
-2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open `launch.html` and sign in as a patient. The app opens `index.html` and shows the summary sections. **Create health link** encrypts the summary, hosts it on the public [SHL demo API](https://api.vaxx.link), and shows a QR code you can scan right away.
+Place the files in the repository root on `main`. In **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, then `main` and `/(root)`. Save and open the starting link above after deployment.
 
-| Page | Default GitHub Pages URL |
-| --- | --- |
-| App, after sign-in | `https://<owner>.github.io/<repo>/` |
-| Health check | `https://<owner>.github.io/<repo>/health.html` |
-| Patient sign-in | `https://<owner>.github.io/<repo>/launch.html` |
-
-These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-
-## Patient sign-in
-
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope includes `patient/Patient.read` plus the summary resources (AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation). The sandbox does not implement `Patient/$summary`, so `index.html` assembles the [International Patient Summary](https://hl7.org/fhir/uv/ips/) in the browser. **Create health link** encrypts that document and hosts it on the public [SHL demo API](https://api.vaxx.link), then builds a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) you can scan in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+See [SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html) and [International Patient Summary](https://hl7.org/fhir/uv/ips/) for background.

@@ -7,15 +7,83 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
+    :root { color-scheme: light; --navy: #14324a; --blue: #176b87; --teal: #16877c; --ink: #193447; --muted: #587080; --line: #d6e6eb; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; color: var(--ink); line-height: 1.55; padding: 3.5rem 1rem; background: radial-gradient(ellipse at 12% 8%, #d8f0ee 0, transparent 34rem), linear-gradient(145deg, #f4f9fc, #e8f2f7); }
+    main { max-width: 48rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3.25rem); border: 1px solid #ffffff; border-radius: 1.5rem; background: rgba(255,255,255,.92); box-shadow: 0 22px 60px rgba(20,50,74,.12); }
+    h1 { margin: 0; color: var(--navy); font-size: clamp(2rem, 5vw, 2.65rem); line-height: 1.15; letter-spacing: -.035em; }
+    #signed-out > p { max-width: 37rem; margin: .85rem 0 1.75rem; color: var(--muted); font-size: 1.05rem; }
+    #signed-out ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+    #signed-out li a { display: flex; min-height: 8rem; flex-direction: column; justify-content: center; gap: .35rem; padding: 1.25rem 1.4rem; border: 1px solid var(--line); border-radius: 1rem; color: var(--navy); font-size: 1.15rem; font-weight: 700; text-decoration: none; background: linear-gradient(135deg, #f4fbfd, #e9f5f7); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+    #signed-out li:first-child a { border-color: #b9dce7; background: linear-gradient(135deg, #e8f6fb, #dceff5); }
+    #signed-out li:last-child a { border-color: #b8e1d7; background: linear-gradient(135deg, #eaf8f3, #ddf2eb); }
+    #signed-out li a::after { content: "Continue →"; color: var(--blue); font-size: .9rem; font-weight: 600; }
+    #signed-out li:last-child a::after { content: "View service status →"; color: var(--teal); }
+    #signed-out li a:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(20,50,74,.1); border-color: #82bdc8; }
+    #signed-out li a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #177e89; outline-offset: 3px; }
+    #record .patient-card, #record .selection-panel, #record .share-panel { padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; background: linear-gradient(135deg, #f4fbfd, #ffffff); }
+    #record .patient-card { border-color: #b9dce7; background: linear-gradient(135deg, #e8f6fb, #f7fbfc); }
+    #record .eyebrow { color: var(--blue); font-size: .78rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    #identity { margin: .4rem 0 0; color: var(--muted); }
+    #record .profile-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-top: 1rem; }
+    #record .profile-fact { min-width: 0; padding-top: .75rem; border-top: 1px solid #cfe2e8; }
+    #record .profile-fact h3 { margin: 0; color: var(--navy); font-size: .92rem; }
+    #record .profile-fact ul { margin: .25rem 0 0; padding: 0; list-style: none; color: var(--muted); overflow-wrap: anywhere; }
+    #record .profile-fact li + li { margin-top: .25rem; }
+    @media (max-width: 32rem) { #record .profile-facts { grid-template-columns: 1fr; } }
+    #record .selection-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    #record .selection-heading h2 { margin: 0; }
+    #record .selection-heading p { margin: .35rem 0 0; color: var(--muted); }
+    #record .select-all { display: inline-flex; align-items: center; gap: .55rem; padding: .55rem .75rem; border: 1px solid #b9dce7; border-radius: .7rem; color: var(--navy); font-weight: 650; background: #e8f6fb; cursor: pointer; }
+    #record input[type="checkbox"] { width: 1.05rem; height: 1.05rem; flex: 0 0 auto; margin: 0; accent-color: var(--blue); }
+    #record .record-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-top: 1rem; }
+    #record details.history-combined { margin-top: 1rem; padding: 0; border: 1px solid #b8e1d7; border-radius: 1rem; overflow: hidden; background: linear-gradient(135deg, #eaf8f3, #f7fcfa); }
+    #record details.history-combined > summary { padding: 1rem; color: var(--navy); cursor: pointer; }
+    #record details.history-combined > summary h2 { display: inline; margin: 0; }
+    #record details.history-combined > summary p { margin: .35rem 0 0; color: var(--muted); }
+    #record details.history-combined[open] > .record-grid { margin: 0; padding: 0 1rem 1rem; }
+    #record details.history-dropdown { padding: 1rem; }
+    #record details.history-dropdown > summary { color: var(--navy); cursor: pointer; }
+    #record details.history-dropdown > summary h2, #record details.record-dropdown > summary h2 { display: inline; margin: 0; }
+    #record details.record-dropdown > summary { color: var(--navy); cursor: pointer; }
+    #record details.record-dropdown[open] > summary { margin-bottom: .6rem; }
+    #record .measurement-panel { margin-top: 1rem; padding: 1rem; border: 1px solid #b9dce7; border-radius: 1rem; background: linear-gradient(135deg, #e8f6fb, #f7fbfc); }
+    #record .measurement-panel h2 { margin: 0; }
+    #record .measurement-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-top: .75rem; }
+    #record .measurement-option { display: flex; align-items: center; gap: .7rem; min-height: 3.5rem; padding: .85rem; border: 1px solid var(--line); border-radius: .8rem; color: var(--navy); background: #fff; cursor: pointer; }
+    #record .measurement-option span { display: grid; }
+    #record .measurement-option small { color: var(--muted); font-weight: 400; }
+    #record .measurement-option[hidden] { display: none !important; }
+    #record .measurement-card { display: grid; align-content: start; gap: .65rem; padding: .75rem; border: 1px solid var(--line); border-radius: .9rem; background: #fff; }
+    #record .manual-measurement[hidden] { display: none !important; }
+    #record .manual-measurement > label { display: block; margin-bottom: .35rem; color: var(--navy); font-size: .9rem; font-weight: 650; }
+    #record .measurement-entry { display: flex; gap: .5rem; }
+    #record .measurement-entry input, #record .measurement-entry select { min-width: 0; padding: .6rem; border: 1px solid var(--line); border-radius: .55rem; color: var(--ink); background: #fff; font: inherit; }
+    #record .measurement-entry input { flex: 1; }
+    #record .measurement-entry select { width: 5.5rem; }
+    #record .manual-inclusion { display: flex !important; align-items: center; gap: .55rem !important; padding: .25rem 0 !important; color: var(--navy) !important; font-size: .9rem; font-weight: 600; }
+    @media (max-width: 32rem) { #record .measurement-options { grid-template-columns: 1fr; } }
+    #record .record-section h3 { margin: .75rem 0 .25rem; color: var(--muted); font-size: .88rem; }
+    #record .record-section { min-width: 0; margin: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .9rem; background: #fff; }
+    #record .record-section h2 { margin: 0 0 .6rem; }
+    #record .record-section ul { margin: 0; padding: 0; list-style: none; }
+    #record .record-section li + li { border-top: 1px solid #e7eff2; }
+    #record .record-section label { display: flex; align-items: flex-start; gap: .65rem; padding: .65rem .1rem; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+    #record .record-section .empty-item { padding: .65rem .1rem; color: var(--muted); }
+    #record .share-panel { border-color: #b8e1d7; background: linear-gradient(135deg, #eaf8f3, #f7fcfa); }
+    #record .share-panel h2 { margin-top: 0; }
+    #record .share-panel button { background: var(--teal); }
+    #record #sign-out { color: var(--blue); }
     section { margin-top: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
+    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; color: var(--navy); }
     ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
     button, textarea { font: inherit; }
+    button { border: 0; border-radius: .7rem; padding: .7rem 1rem; color: white; font-weight: 650; background: var(--blue); cursor: pointer; }
     textarea { width: 100%; min-height: 6rem; }
     .error { color: #8a1f1f; }
-    .muted { color: #444; }
+    .muted { color: var(--muted); }
     #qr { display: none; margin-top: 0.75rem; }
+    @media (max-width: 32rem) { body { padding: 1rem .75rem; } main { padding: 1.4rem; border-radius: 1.1rem; } #record .record-grid { grid-template-columns: 1fr; } #record .patient-card, #record .selection-panel, #record .share-panel { padding: 1rem; } }
   </style>
 </head>
 <body>
@@ -31,21 +99,111 @@
     </section>
 
     <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
+      <section class="patient-card" aria-labelledby="patient-heading">
+        <div class="eyebrow">Your health record</div>
+        <h2 id="patient-heading">Patient</h2>
+        <p id="identity"></p>
+        <div class="profile-facts">
+          <div class="profile-fact"><h3>Insurance</h3><ul id="insurance"></ul></div>
+          <div class="profile-fact"><h3>Active diagnoses</h3><ul id="active-diagnoses"></ul></div>
+        </div>
+      </section>
 
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
+      <section class="selection-panel" aria-labelledby="selection-heading">
+        <div class="selection-heading">
+          <div>
+            <h2 id="selection-heading">Choose records for your QR</h2>
+            <p>Checked records go into the encrypted health link. Your patient profile stays included.</p>
+          </div>
+          <label class="select-all"><input id="include-all" type="checkbox" checked> Select all records</label>
+        </div>
+        <details class="history-combined">
+          <summary>
+            <h2>Combined Past, Family &amp; Social History</h2>
+            <p>Open to choose which history records go into your health link.</p>
+          </summary>
+          <div class="record-grid">
+            <details class="record-section history-dropdown">
+              <summary><h2>Past Medical/Surgical History</h2></summary>
+              <h3>Past procedures</h3>
+              <ul id="procedures"></ul>
+            </details>
+            <details class="record-section history-dropdown">
+              <summary><h2>Family History</h2></summary>
+              <ul id="family-history"></ul>
+            </details>
+            <details class="record-section history-dropdown">
+              <summary><h2>Social History Panel</h2></summary>
+              <ul id="social-history"></ul>
+            </details>
+          </div>
+        </details>
+        <section class="measurement-panel" aria-labelledby="measurement-heading">
+          <h2 id="measurement-heading">Include measurements</h2>
+          <div class="measurement-options">
+            <div class="measurement-card">
+              <label class="measurement-option" for="include-height">
+                <input id="include-height" type="checkbox" checked>
+                <span><strong>Height</strong><small id="height-summary"></small></span>
+              </label>
+              <div id="manual-height" class="manual-measurement" hidden>
+                <label for="height-value">No matching record. Enter height:</label>
+                <div class="measurement-entry">
+                  <input id="height-value" type="number" min="0.1" step="0.1" inputmode="decimal" aria-label="Enter height">
+                  <select id="height-unit" aria-label="Height unit">
+                    <option value="cm">cm</option>
+                    <option value="in">in</option>
+                  </select>
+                </div>
+                <label class="manual-inclusion" for="include-manual-height">
+                  <input id="include-manual-height" type="checkbox" disabled>
+                  Include entered height in QR
+                </label>
+              </div>
+            </div>
+            <div class="measurement-card">
+              <label class="measurement-option" for="include-weight">
+                <input id="include-weight" type="checkbox" checked>
+                <span><strong>Weight</strong><small id="weight-summary"></small></span>
+              </label>
+              <div id="manual-weight" class="manual-measurement" hidden>
+                <label for="weight-value">No matching record. Enter weight:</label>
+                <div class="measurement-entry">
+                  <input id="weight-value" type="number" min="0.1" step="0.1" inputmode="decimal" aria-label="Enter weight">
+                  <select id="weight-unit" aria-label="Weight unit">
+                    <option value="kg">kg</option>
+                    <option value="lb">lb</option>
+                  </select>
+                </div>
+                <label class="manual-inclusion" for="include-manual-weight">
+                  <input id="include-manual-weight" type="checkbox" disabled>
+                  Include entered weight in QR
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+        <div class="record-grid">
+          <details class="record-section record-dropdown">
+            <summary><h2>Allergies</h2></summary>
+            <ul id="allergies"></ul>
+          </details>
+          <details class="record-section record-dropdown">
+            <summary><h2>Medications</h2></summary>
+            <ul id="medications"></ul>
+          </details>
+          <details class="record-section record-dropdown">
+            <summary><h2>Immunizations</h2></summary>
+            <ul id="immunizations"></ul>
+          </details>
+          <details class="record-section record-dropdown">
+            <summary><h2>Results</h2></summary>
+            <ul id="results"></ul>
+          </details>
+        </div>
+      </section>
 
-      <section>
+      <section class="share-panel">
         <h2>SMART Health Link</h2>
         <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
         <p><button id="share" type="button">Create health link</button></p>
@@ -71,6 +229,26 @@
         if (cameBackFromAuth) showError(error);
       });
 
+    document.getElementById("include-all").addEventListener("change", function (event) {
+      document.querySelectorAll(".include-item").forEach(function (checkbox) {
+        checkbox.checked = event.target.checked;
+      });
+      updateSelectAll();
+    });
+
+    document.getElementById("record").addEventListener("change", function (event) {
+      if (event.target.classList.contains("include-item")) updateSelectAll();
+    });
+
+    ["height", "weight"].forEach(function (kind) {
+      document.getElementById(kind + "-value").addEventListener("input", function () {
+        updateManualMeasurement(kind);
+      });
+      document.getElementById(kind + "-unit").addEventListener("change", function () {
+        updateManualMeasurement(kind);
+      });
+    });
+
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
       sessionStorage.clear();
@@ -83,6 +261,15 @@
       });
     });
 
+    function updateSelectAll() {
+      var items = Array.from(document.querySelectorAll(".include-item"));
+      var selected = items.filter(function (checkbox) { return checkbox.checked; }).length;
+      var master = document.getElementById("include-all");
+      master.checked = items.length > 0 && selected === items.length;
+      master.indeterminate = selected > 0 && selected < items.length;
+      master.disabled = items.length === 0;
+    }
+
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
     function loadSummary(client) {
@@ -93,15 +280,27 @@
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
         search(client, "Immunization", id),
-        search(client, "Observation", id)
+        search(client, "Observation", id),
+        search(client, "FamilyMemberHistory", id),
+        search(client, "Procedure", id),
+        search(client, "Coverage", id)
       ]).then(function (rows) {
+        var observations = rows[5];
         summary = {
           patient: rows[0],
-          problems: rows[1],
-          allergies: rows[2],
+           allergies: rows[2],
           medications: rows[3],
           immunizations: rows[4],
-          results: rows[5]
+          results: observations.filter(function (item) {
+            return !isSocialHistory(item) && !isHeightObservation(item) && !isWeightObservation(item);
+          }),
+          height: observations.filter(isHeightObservation),
+          weight: observations.filter(isWeightObservation),
+          familyHistory: rows[6],
+          procedures: rows[7],
+          socialHistory: observations.filter(isSocialHistory),
+          insurance: rows[8].filter(isCurrentCoverage),
+          activeDiagnoses: rows[1].filter(isActiveCondition)
         };
         return summary;
       });
@@ -115,6 +314,40 @@
         .catch(function () { return []; });
     }
 
+    function isActiveCondition(resource) {
+      return (resource.clinicalStatus && resource.clinicalStatus.coding || []).some(function (coding) { return coding.code === "active"; });
+    }
+
+    function isCurrentCoverage(resource) {
+      if (resource.status !== "active") return false;
+      var today = new Date().toISOString().slice(0, 10);
+      var start = resource.period && resource.period.start;
+      var end = resource.period && resource.period.end;
+      return (!start || start.slice(0, 10) <= today) && (!end || end.slice(0, 10) >= today);
+    }
+
+    function isSocialHistory(resource) {
+      return (resource.category || []).some(function (category) {
+        return (category.coding || []).some(function (coding) {
+          return coding.code === "social-history";
+        });
+      });
+    }
+
+    function hasObservationCode(resource, code) {
+      return (resource.code && resource.code.coding || []).some(function (coding) {
+        return coding.code === code;
+      });
+    }
+
+    function isHeightObservation(resource) {
+      return hasObservationCode(resource, "8302-2");
+    }
+
+    function isWeightObservation(resource) {
+      return hasObservationCode(resource, "29463-7");
+    }
+
     function showSummary(data) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
@@ -125,11 +358,97 @@
         patient.birthDate || "birth date not recorded",
         formatAge(patient.birthDate)
       ].join(" · ");
-      fillList("problems", data.problems, function (item) { return codeText(item.code); });
+      fillTextList("insurance", data.insurance, insuranceLine);
+      fillTextList("active-diagnoses", data.activeDiagnoses, function (item) { return codeText(item.code); });
+       fillList("procedures", data.procedures, function (item) { return codeText(item.code); });
+      fillList("family-history", data.familyHistory, familyHistoryLine);
+      fillList("social-history", data.socialHistory, resultLine);
+      setupMeasurementCheckbox("include-height", "height-summary", "manual-height", data.height);
+      setupMeasurementCheckbox("include-weight", "weight-summary", "manual-weight", data.weight);
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
       fillList("medications", data.medications, medicationName);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
       fillList("results", data.results, resultLine);
+      updateSelectAll();
+    }
+
+    function setupMeasurementCheckbox(id, summaryId, manualId, items) {
+      var checkbox = document.getElementById(id);
+      var label = checkbox.closest(".measurement-option");
+      var manual = document.getElementById(manualId);
+      label.hidden = items.length === 0;
+      manual.hidden = items.length > 0;
+      checkbox.disabled = items.length === 0;
+      checkbox.checked = items.length > 0;
+      checkbox.classList.toggle("include-item", items.length > 0);
+      checkbox.dataset.list = id.replace("include-", "");
+      checkbox.dataset.index = "all";
+      document.getElementById(summaryId).textContent = items.length
+        ? items.length + (items.length === 1 ? " matching record" : " matching records")
+        : "";
+      if (!items.length) {
+        var manualInclude = document.getElementById("include-manual-" + id.replace("include-", ""));
+        manualInclude.disabled = true;
+        manualInclude.checked = false;
+        manualInclude.classList.remove("include-item");
+      }
+    }
+
+    function updateManualMeasurement(kind) {
+      var input = document.getElementById(kind + "-value");
+      var unit = document.getElementById(kind + "-unit").value;
+      var toggle = document.getElementById("include-manual-" + kind);
+      var value = Number(input.value);
+      var max = kind === "height" ? (unit === "cm" ? 300 : 120) : (unit === "kg" ? 1000 : 2200);
+      var valid = input.value !== "" && Number.isFinite(value) && value > 0 && value <= max;
+      toggle.disabled = !valid;
+      toggle.classList.toggle("include-item", valid);
+      if (!valid) toggle.checked = false;
+      updateSelectAll();
+    }
+
+    function manualMeasurement(kind, patient) {
+      var input = document.getElementById(kind + "-value");
+      var unit = document.getElementById(kind + "-unit").value;
+      var definitions = {
+        height: { code: "8302-2", display: "Body height", unitCode: unit === "cm" ? "cm" : "[in_i]", unitDisplay: unit },
+        weight: { code: "29463-7", display: "Body weight", unitCode: unit === "kg" ? "kg" : "[lb_av]", unitDisplay: unit }
+      };
+      var definition = definitions[kind];
+      return {
+        resourceType: "Observation",
+        status: "final",
+        category: [{
+          coding: [{
+            system: "http://terminology.hl7.org/CodeSystem/observation-category",
+            code: "vital-signs",
+            display: "Vital Signs"
+          }]
+        }],
+        code: { coding: [{ system: "http://loinc.org", code: definition.code, display: definition.display }] },
+        subject: { reference: "urn:uuid:" + patient.id },
+        effectiveDateTime: new Date().toISOString(),
+        valueQuantity: {
+          value: Number(input.value),
+          unit: definition.unitDisplay,
+          system: "http://unitsofmeasure.org",
+          code: definition.unitCode
+        }
+      };
+    }
+
+    function fillTextList(id, items, label) {
+      var list = document.getElementById(id);
+      list.textContent = "";
+      if (!items.length) { var empty = document.createElement("li"); empty.textContent = "None recorded"; list.appendChild(empty); return; }
+      items.forEach(function (item) { var row = document.createElement("li"); row.textContent = label(item) || "Unnamed"; list.appendChild(row); });
+    }
+
+    function insuranceLine(resource) {
+      var payor = (resource.payor || []).map(function (item) { return item.display || (item.reference && item.reference.split("/").pop()); }).filter(Boolean)[0];
+      var type = codeText(resource.type);
+      var identifier = (resource.identifier || []).map(function (item) { return item.value; }).filter(Boolean)[0];
+      return [payor, type, identifier && "Member ID: " + identifier].filter(Boolean).join(" · ") || "Active coverage";
     }
 
     function fillList(id, items, label) {
@@ -137,13 +456,25 @@
       list.textContent = "";
       if (!items.length) {
         var empty = document.createElement("li");
+        empty.className = "empty-item";
         empty.textContent = "None recorded";
         list.appendChild(empty);
         return;
       }
-      items.forEach(function (item) {
+      items.forEach(function (item, index) {
         var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
+        var row = document.createElement("label");
+        var checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "include-item";
+        checkbox.dataset.list = id;
+        checkbox.dataset.index = String(index);
+        checkbox.checked = true;
+        var text = label(item) || "Unnamed";
+        checkbox.setAttribute("aria-label", "Include " + text + " in health link");
+        row.appendChild(checkbox);
+        row.appendChild(document.createTextNode(text));
+        li.appendChild(row);
         list.appendChild(li);
       });
     }
@@ -153,7 +484,12 @@
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     async function createHealthLink(data) {
       var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
+      data = selectedSummary(data);
+      var includedCount = data.procedures.length + data.familyHistory.length
+        + data.socialHistory.length + data.height.length + data.weight.length
+        + data.allergies.length + data.medications.length + data.immunizations.length + data.results.length;
+      if (!includedCount) throw new Error("Select at least one health record to create a health link.");
+      status.textContent = "Encrypting the selected records…";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
       var bundle = ipsBundle(data);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -207,15 +543,55 @@
       });
     }
 
+    function selectedSummary(data) {
+      var selected = { patient: data.patient };
+      var lists = {
+         procedures: "procedures",
+        familyHistory: "family-history",
+        socialHistory: "social-history",
+        allergies: "allergies",
+        medications: "medications",
+        immunizations: "immunizations",
+        results: "results"
+      };
+      Object.keys(lists).forEach(function (id) {
+        selected[id] = data[id].filter(function (item, index) {
+          var checkbox = document.querySelector('.include-item[data-list="' + lists[id] + '"][data-index="' + index + '"]');
+          return checkbox && checkbox.checked;
+        });
+      });
+      selected.height = data.height.length
+        ? (document.getElementById("include-height").checked ? data.height : [])
+        : (document.getElementById("include-manual-height").checked ? [manualMeasurement("height", data.patient)] : []);
+      selected.weight = data.weight.length
+        ? (document.getElementById("include-weight").checked ? data.weight : [])
+        : (document.getElementById("include-manual-weight").checked ? [manualMeasurement("weight", data.patient)] : []);
+      return selected;
+    }
+
     function ipsBundle(data) {
       var patient = data.patient;
       var entries = [entry(patient)];
-      var problems = data.problems.map(entry);
+       var procedures = data.procedures.map(entry);
+      var familyHistory = data.familyHistory.map(entry);
+      var socialHistory = data.socialHistory.map(entry);
+      var height = data.height.map(entry);
+      var weight = data.weight.map(entry);
       var allergies = data.allergies.map(entry);
       var medications = data.medications.map(entry);
       var immunizations = data.immunizations.map(entry);
       var results = data.results.map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results);
+      entries = entries.concat(procedures, familyHistory, socialHistory, height, weight, allergies, medications, immunizations, results);
+
+       var combinedHistory = {
+        title: "Combined Past, Family & Social History",
+        code: loinc("71421-2", "Combined Past, Family & Social History"),
+        section: [
+          section("Past Medical/Surgical History", "71424-6", procedures),
+          section("Family History", "71423-8", familyHistory),
+          section("Social History Panel", "71422-0", socialHistory)
+        ]
+      };
 
       var composition = {
         resourceType: "Composition",
@@ -226,11 +602,12 @@
         title: "International Patient Summary",
         author: [{ display: "SMART Patient App" }],
         section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
+           section("Allergies and intolerances", "48765-2", allergies),
           section("Medications", "10160-0", medications),
           section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
+          section("Results", "30954-2", results),
+          section("Vital Signs", "8716-3", height.concat(weight)),
+          combinedHistory
         ]
       };
       entries.unshift(entry(composition));
@@ -267,6 +644,12 @@
       if (codeable.text) return codeable.text;
       var coding = (codeable.coding || [])[0];
       return (coding && (coding.display || coding.code)) || "";
+    }
+
+    function familyHistoryLine(resource) {
+      var relationship = codeText(resource.relationship) || "Family member";
+      var conditions = (resource.condition || []).map(function (item) { return codeText(item.code); }).filter(Boolean);
+      return relationship + (conditions.length ? ": " + conditions.join(", ") : " health history");
     }
 
     function medicationName(resource) {
