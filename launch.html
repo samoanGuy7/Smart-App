@@ -3,23 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in | SMART Patient App</title>
+  <title>Sign in | EquiMetrics</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
 </head>
 <body>
   <main>
-    <h1>Starting patient sign-in…</h1>
-    <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
+    <h1>Starting clinician sign-in…</h1>
+    <p>You are leaving this page for the SMART sandbox. Sign in as a clinician to review the authorized population dashboard.</p>
+    <p id="launch-mode-note"></p>
     <p id="error"></p>
   </main>
   <script>
-    // Patient standalone against the SMART Health IT R4 sandbox.
-    // The sandbox reads the "/sim/..." segment and shows a patient login
-    // because the launch type is patient-standalone (the 3 below).
+    // Provider standalone against the SMART Health IT R4 sandbox.
+    // Patient context is requested only for the alternate individual-patient launch.
     // A different iss on the query string wins, so the SMART Launcher can
     // still start this same page.
+    var individualPatientLaunch = new URLSearchParams(location.search).get("mode") === "patient";
     var launchOptions = [
-      3, "", "", "AUTO",
+      2, "", "", "AUTO",
       0, 0, 0,
       "", "", "", "", "", "", "",
       0, 1, ""
@@ -29,13 +30,24 @@
       + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
       + "/fhir";
 
+    var scope = "openid fhirUser user/Practitioner.read user/Patient.read "
+      + "user/Condition.read user/Observation.read";
+    if (individualPatientLaunch) {
+      document.getElementById("launch-mode-note").textContent =
+        "Individual-patient demonstration: the SMART sandbox may ask you to select one patient.";
+      scope += " launch/patient patient/Patient.read patient/AllergyIntolerance.read "
+        + "patient/Condition.read patient/MedicationRequest.read "
+        + "patient/Immunization.read patient/Observation.read";
+    }
+
     // authorize() redirects the browser. Code after it does not run
     // unless the sandbox cannot be reached.
     FHIR.oauth2.authorize({
       // Public client. The sandbox does not require a registered secret.
       clientId: "my_web_app",
-      // launch/patient asks the sandbox to pick the patient during sign-in.
-      scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read",
+      // Population mode requests only cohort resources. The alternative retains
+      // the original patient-specific scopes without widening population access.
+      scope: scope,
       // Must be this app's index.html. fhir-client turns the relative URL
       // into the full GitHub Pages URL before sending it.
       redirectUri: "index.html",

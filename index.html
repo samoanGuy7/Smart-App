@@ -3,11 +3,91 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <title>EquiMetrics | Clinical Outcomes &amp; Population Health</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
+    :root {
+      --navy:#17324d;
+      --green:#2f7665;
+      --green-dark:#12372a;
+      --green-pale:#edf5f1;
+      --ink:#1d2935;
+      --muted:#64748b;
+      --line:#dde5e1;
+      --white:#fff;
+      --shadow:0 8px 24px rgba(23,50,77,.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background: #f3f7f8;
+      font-family: system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    main { width: min(100% - 2rem, 58rem); margin: 0 auto; padding: 2rem 0 4rem; }
+    .app-header {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin-bottom: 2rem;
+      color: var(--navy);
+      font-size: 1.2rem;
+      font-weight: 750;
+    }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: .75rem;
+      color: white;
+      background: var(--green);
+      font-size: .9rem;
+      letter-spacing: .04em;
+    }
+    #signed-out {
+      max-width: 46rem;
+      margin: clamp(2rem, 10vh, 6rem) auto 0;
+      padding: clamp(1.5rem, 6vw, 3.5rem);
+      border: 1px solid var(--line);
+      border-radius: 1.25rem;
+      background: var(--white);
+      box-shadow: var(--shadow);
+    }
+    #signed-out h1 { margin: 0; color: var(--navy); font-size: clamp(1.8rem, 5vw, 2.65rem); line-height: 1.15; }
+    #signed-out h2 { margin: .8rem 0 0; color: var(--green); font-size: clamp(1.05rem, 2.7vw, 1.35rem); }
+    #signed-out p { max-width: 38rem; margin: 1rem 0 0; color: var(--muted); }
+    #signed-out ul { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 1.75rem 0 0; padding: 0; list-style: none; }
+    .sign-in-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 3rem;
+      padding: .75rem 1.25rem;
+      border-radius: .6rem;
+      color: white;
+      background: var(--navy);
+      font-weight: 700;
+      text-decoration: none;
+      transition: background-color .15s ease, transform .15s ease;
+    }
+    .sign-in-button:hover { background: var(--green-dark); transform: translateY(-1px); }
+    .demo-button {
+      min-height: 3rem;
+      padding: .75rem 1.25rem;
+      border: 1px solid var(--green);
+      border-radius: .6rem;
+      color: var(--green-dark);
+      background: var(--white);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .demo-button:hover { background: var(--green-pale); }
+    #signed-out a:focus-visible { outline: 3px solid #48a997; outline-offset: 3px; }
+    #signed-out li:last-child a { color: var(--navy); }
     section { margin-top: 1.5rem; }
     h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
     ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
@@ -16,45 +96,377 @@
     .error { color: #8a1f1f; }
     .muted { color: #444; }
     #qr { display: none; margin-top: 0.75rem; }
+    #record { max-width: none; }
+    .patient-banner,.record-card,.metric-card,.chart-card,.history-card,.share-card {
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--white);
+      box-shadow: var(--shadow);
+    }
+    .patient-banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1.5rem;
+      padding: clamp(1.25rem, 4vw, 2rem);
+      border-top: 4px solid var(--green);
+    }
+    .patient-banner h1 { margin: .25rem 0 .75rem; color: var(--navy); font-size: clamp(1.5rem, 4vw, 2rem); }
+    .patient-banner .eyebrow { color: var(--green); font-size: .75rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .demographics { display: flex; flex-wrap: wrap; gap: .55rem 1.5rem; margin: 0; }
+    .demographics div { min-width: 7rem; }
+    .demographics dt { color: var(--muted); font-size: .75rem; font-weight: 650; }
+    .demographics dd { margin: .12rem 0 0; color: var(--navy); font-weight: 650; }
+    .change-patient {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.75rem;
+      padding: .65rem 1rem;
+      border: 1px solid var(--green);
+      border-radius: .6rem;
+      color: var(--green-dark);
+      background: var(--white);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .change-patient:hover { background: var(--green-pale); }
+    .record-heading { margin: 2rem 0 .85rem; }
+    .record-heading h2 { margin: 0; color: var(--navy); font-size: 1.2rem; }
+    .record-heading p { margin: .2rem 0 0; color: var(--muted); font-size: .88rem; }
+    .metric-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .85rem; }
+    .metric-card { min-width: 0; padding: 1.1rem; border-top: 3px solid var(--green); }
+    .metric-card h3 { margin: 0; color: var(--muted); font-size: .82rem; font-weight: 700; }
+    .metric-value { min-width:0; margin: .65rem 0 .25rem; overflow-wrap:anywhere; color: var(--navy); font-size: 1.5rem; font-weight: 750; line-height: 1.2; font-variant-numeric:tabular-nums; }
+    .metric-value small { color: var(--muted); font-size: .78rem; font-weight: 550; }
+    .metric-date { color: var(--muted); font-size: .75rem; }
+    .record-grid,.progress-charts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+    .record-card,.chart-card { min-width: 0; padding: 1.1rem 1.25rem; }
+    .record-card h3,.chart-card h3,.history-card h3,.share-card h3 { margin: 0; color: var(--navy); font-size: 1rem; }
+    .record-card ul { display: grid; gap: .55rem; margin-top: .8rem; padding-left: 1.2rem; }
+    .record-card li { padding-left: .1rem; overflow-wrap: anywhere; }
+    .chart-card p { margin: .35rem 0 0; color: var(--muted); font-size: .8rem; }
+    .chart-frame { width: 100%; min-height: 12rem; margin-top: .75rem; }
+    .chart-frame svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .chart-frame text { fill: var(--muted); font-family: inherit; font-size: 11px; }
+    .history-card { overflow-x: auto; padding: 1.1rem; }
+    .history-card table { width: 100%; margin-top: .75rem; border-collapse: collapse; text-align: left; }
+    .history-card th,.history-card td { padding: .7rem .65rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .history-card th { color: var(--muted); font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }
+    .history-card td { color: var(--ink); font-size: .85rem; }
+    .empty-data { color: var(--muted); font-style: italic; }
+    .share-card { padding: 1.1rem 1.25rem; }
+    .share-card button { min-height: 2.75rem; padding: .65rem 1rem; border: 0; border-radius: .6rem; color: white; background: var(--navy); font-weight: 700; }
+    .share-card button:hover { background: var(--green-dark); }
+    .record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem; }
+    .record-actions a { color: var(--navy); }
+    :focus-visible { outline: 3px solid #48a997; outline-offset: 3px; }
+    #analytics-dashboard { max-width: none; }
+    .dashboard-header,.analysis-panel {
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--white);
+      box-shadow: var(--shadow);
+    }
+    .dashboard-header {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:1rem;
+      padding:1.25rem 1.5rem;
+      border-top:4px solid var(--green);
+    }
+    .dashboard-header h1 { margin:0; color:var(--navy); font-size:clamp(1.4rem,3vw,1.9rem); }
+    .dashboard-header p { margin:.25rem 0 0; color:var(--muted); }
+    .dashboard-header .record-actions { margin:0; }
+    .mode-badge {
+      display:inline-flex;
+      align-items:center;
+      min-height:2rem;
+      padding:.3rem .65rem;
+      border-radius:999px;
+      color:var(--navy);
+      background:var(--green-pale);
+      font-size:.76rem;
+      font-weight:750;
+    }
+    .mode-badge.demo { color:#6b3d00; background:#fff4d6; }
+    .dashboard-header .record-actions button,.dashboard-header .record-actions a.mode-action {
+      min-height:2.4rem;
+      padding:.45rem .7rem;
+      border:1px solid var(--green);
+      border-radius:.5rem;
+      color:var(--green-dark);
+      background:white;
+      font:inherit;
+      font-size:.82rem;
+      font-weight:700;
+      text-decoration:none;
+      cursor:pointer;
+    }
+    .dashboard-header .record-actions button:hover,.dashboard-header .record-actions a.mode-action:hover { background:var(--green-pale); }
+    .analysis-filters {
+      display:grid;
+      grid-template-columns:repeat(6,minmax(0,1fr));
+      gap:.8rem;
+      margin:1rem 0;
+      padding:1rem;
+      border:1px solid var(--line);
+      border-radius:1rem;
+      background:var(--white);
+    }
+    .analysis-filters label { display:grid; gap:.3rem; color:var(--navy); font-size:.78rem; font-weight:700; }
+    .analysis-filters select {
+      width:100%;
+      min-height:2.6rem;
+      padding:.45rem .6rem;
+      border:1px solid var(--line);
+      border-radius:.5rem;
+      color:var(--ink);
+      background:white;
+      font:inherit;
+      font-size:.88rem;
+    }
+    .analysis-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+    .analysis-panel { min-width:0; padding:1.15rem; }
+    .patient-list-panel { margin-top:1rem; }
+    .analysis-panel h2 { margin:0; color:var(--navy); font-size:1.08rem; }
+    .panel-description { margin:.25rem 0 .85rem; color:var(--muted); font-size:.82rem; }
+    .indicator-value { margin:.55rem 0; color:var(--green-dark); font-size:1.55rem; font-weight:750; }
+    .indicator-label { margin:1rem 0 0; color:var(--navy); font-size:.8rem; font-weight:750; }
+    .indicator-definition { margin:0; color:var(--muted); font-size:.78rem; }
+    .population-chart { width:100%; min-height:14rem; margin-top:.75rem; }
+    .population-chart svg { display:block; width:100%; height:auto; }
+    .population-chart text { fill:var(--muted); font-family:inherit; font-size:11px; }
+    .population-chart circle:focus,.chart-frame circle:focus { stroke:#48a997; stroke-width:3; }
+    .data-state { margin:.5rem 0; color:var(--muted); font-size:.88rem; }
+    .table-scroll { overflow-x:auto; }
+    .analysis-table { width:100%; border-collapse:collapse; text-align:left; }
+    .analysis-table th,.analysis-table td { padding:.62rem .5rem; border-bottom:1px solid var(--line); vertical-align:top; }
+    .analysis-table th { color:var(--muted); font-size:.7rem; letter-spacing:.04em; text-transform:uppercase; }
+    .analysis-table td { color:var(--ink); font-size:.82rem; }
+    .analysis-table button {
+      padding:.3rem .5rem;
+      border:1px solid var(--green);
+      border-radius:.4rem;
+      color:var(--green-dark);
+      background:white;
+      font:inherit;
+      font-weight:650;
+    }
+    .analysis-table button:hover { background:var(--green-pale); }
+    .accountability-note {
+      margin-top:1rem;
+      padding:.8rem 1rem;
+      border-left:4px solid var(--green);
+      border-radius:.4rem;
+      color:#355649;
+      background:var(--green-pale);
+      font-size:.8rem;
+    }
+    @media(max-width:760px) {
+      .analysis-filters { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    }
+    @media(max-width:560px) {
+      .analysis-grid { grid-template-columns:1fr; }
+      .analysis-filters { grid-template-columns:1fr 1fr; }
+      .dashboard-header { align-items:flex-start; flex-direction:column; }
+    }
+    @media (max-width: 480px) {
+      main { width: min(100% - 1.25rem, 58rem); padding-top: 1.25rem; }
+      #signed-out { margin-top: 2rem; }
+      #signed-out ul { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 760px) {
+      .metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .patient-banner { flex-direction: column; }
+    }
+    @media (max-width: 560px) {
+      .record-grid,.progress-charts { grid-template-columns: 1fr; }
+      .metric-grid { grid-template-columns: 1fr 1fr; gap: .6rem; }
+      .metric-card { padding: .9rem; }
+      .metric-value { font-size: 1.25rem; }
+      .history-card { padding: .75rem; }
+      .history-card th,.history-card td { padding: .55rem .4rem; }
+    }
   </style>
 </head>
 <body>
   <main>
-    <h1>My summary</h1>
+    <header class="app-header"><span class="brand-mark" aria-hidden="true">EM</span><span>EquiMetrics</span></header>
 
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
+      <h1>EquiMetrics</h1>
+      <h2>Clinical Outcomes and Patient Progress Dashboard</h2>
+      <p>Analyze population health and care indicators from authorized SMART on FHIR data, compare recorded outcomes across demographic groups, and drill down to an individual patient record. Synthetic demonstration data are clearly separated from live FHIR records.</p>
       <ul>
-        <li><a href="./launch.html">Sign in</a></li>
+        <li><a class="sign-in-button" href="./launch.html">Live FHIR sign-in</a></li>
+        <li><button id="start-demo" class="demo-button" type="button">Explore synthetic demonstration</button></li>
+        <li><a href="./launch.html?mode=patient">Individual-patient SMART launch</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
 
+    <section id="analytics-dashboard" hidden>
+      <header class="dashboard-header">
+        <div>
+          <h1>Clinical Outcomes &amp; Population Health</h1>
+          <p id="cohort-status" role="status">Loading records permitted by SMART authorization…</p>
+        </div>
+        <div class="record-actions">
+          <span id="dashboard-mode" class="mode-badge">Live FHIR mode</span>
+          <button id="switch-to-demo" type="button">Switch to synthetic demo</button>
+          <a id="connect-live" class="mode-action" href="./launch.html" hidden>Connect to live FHIR</a>
+          <button id="open-launch-patient" type="button" hidden>Open launch-context patient</button>
+          <a href="./" id="analytics-sign-out">Sign out</a>
+        </div>
+      </header>
+
+      <div class="analysis-filters" aria-label="Population analysis filters">
+        <label>Disease
+          <select id="disease-filter"><option value="all">All available conditions</option></select>
+        </label>
+        <label>Reporting period
+          <select id="period-filter">
+            <option value="12m">Last 12 months</option>
+            <option value="3y">Last 3 years</option>
+            <option value="all">All available dates</option>
+          </select>
+        </label>
+        <label>Demographic comparison
+          <select id="demographic-filter">
+            <option value="gender">Gender</option>
+            <option value="ageGroup">Age group</option>
+            <option value="race">Race (if recorded)</option>
+            <option value="ethnicity">Ethnicity (if recorded)</option>
+          </select>
+        </label>
+        <label>Demographic group
+          <select id="demographic-value-filter"><option value="all">All groups</option></select>
+        </label>
+        <label>Outcome measure
+          <select id="outcome-filter"></select>
+        </label>
+        <label>Patient trend
+          <select id="trend-filter">
+            <option value="all">All trends</option>
+            <option value="declining">Declining only</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="analysis-grid">
+        <section class="analysis-panel">
+          <h2>Population health &amp; disease prevalence</h2>
+          <p class="panel-description">Snapshot numerator: unique patients with coded active/recurring Condition status. Denominator: patients in the selected demographic group. This is documented current prevalence, not historical period prevalence.</p>
+          <p id="cohort-measure" class="indicator-value">Not available</p>
+          <div class="table-scroll">
+            <table class="analysis-table">
+              <thead><tr><th scope="col">Condition</th><th scope="col">Patients (n/N)</th><th scope="col">Prevalence</th></tr></thead>
+              <tbody id="prevalence-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="analysis-panel">
+          <h2>Longitudinal patient outcomes</h2>
+          <p class="panel-description" id="outcome-definition">Actual Observation values over time; the reporting-period filter applies to observation-based measures.</p>
+          <div id="outcome-chart" class="population-chart"></div>
+          <p id="outcome-status" class="data-state">Waiting for authorized observations.</p>
+        </section>
+
+        <section class="analysis-panel">
+          <h2>Clinical performance &amp; quality indicators</h2>
+          <p class="panel-description">Monitoring coverage and documentation gaps for the selected condition-specific measure; this is not a validated care-quality measure.</p>
+          <p class="indicator-label">Monitoring-data coverage</p>
+          <p id="quality-value" class="indicator-value">Not available</p>
+          <p id="quality-definition" class="indicator-definition">Numerator and denominator will be shown when data is available.</p>
+          <p class="indicator-label">Potential documentation gap</p>
+          <p id="care-gap-value" class="indicator-value">Not available</p>
+          <p id="care-gap-definition" class="indicator-definition">Missing-measure counts will be shown when data is available.</p>
+        </section>
+
+        <section class="analysis-panel">
+          <h2>Health equity &amp; demographic outcomes</h2>
+          <p class="panel-description">Compare recorded outcomes across all available groups for the selected disease; group filter does not collapse this comparison.</p>
+          <div class="table-scroll">
+            <table class="analysis-table">
+              <thead><tr><th scope="col">Group</th><th scope="col">Patients with data</th><th scope="col">Median latest value</th></tr></thead>
+              <tbody id="equity-table"></tbody>
+            </table>
+          </div>
+          <p id="equity-status" class="data-state">Waiting for authorized demographic and observation data.</p>
+        </section>
+      </div>
+
+      <section class="analysis-panel patient-list-panel">
+        <h2 id="patient-list-heading">Authorized patient records</h2>
+        <p class="panel-description">Filter to declining trends and select a patient to open the individual record dashboard.</p>
+        <div class="table-scroll">
+          <table class="analysis-table">
+            <thead><tr><th scope="col">Patient</th><th scope="col">Age group</th><th scope="col">Gender</th><th scope="col">Conditions</th><th scope="col">Outcome trend</th><th scope="col"></th></tr></thead>
+            <tbody id="patient-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="accountability-note" id="accountability-note">Differences between demographic groups are descriptive signals for further investigation. They do not establish discrimination, causation, or quality of care. Results reflect only records made available by the connected FHIR server and SMART authorization.</p>
+    </section>
+
     <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
+      <header class="patient-banner">
+        <div>
+          <div class="eyebrow">Patient overview</div>
+          <span id="record-mode" class="mode-badge demo" hidden>Synthetic demonstration record</span>
+          <h1 id="identity">Patient</h1>
+          <dl class="demographics">
+            <div><dt>Age</dt><dd id="patient-age">Not available</dd></div>
+            <div><dt>Gender</dt><dd id="patient-gender">Not available</dd></div>
+            <div><dt>Date of birth</dt><dd id="patient-birth-date">Not available</dd></div>
+          </dl>
+        </div>
+        <a class="change-patient" id="change-patient" href="#analytics-dashboard">Back to population dashboard</a>
+      </header>
 
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
+      <section aria-labelledby="metrics-heading">
+        <div class="record-heading"><h2 id="metrics-heading">Clinical measurements</h2><p>Most recent values recorded in the selected patient's FHIR observations.</p></div>
+        <div class="metric-grid" id="metric-cards"></div>
+      </section>
 
-      <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
-        <p><button id="share" type="button">Create health link</button></p>
-        <p id="share-status" class="muted"></p>
-        <textarea id="share-link" hidden readonly></textarea>
+      <section aria-labelledby="progress-heading">
+        <div class="record-heading"><h2 id="progress-heading">Patient progress</h2><p>Historical measurements from available Observation resources.</p></div>
+        <div class="progress-charts" id="progress-charts"></div>
+      </section>
+
+      <p class="panel-description">The population launch reads Patient, Condition, and Observation. Allergies, medications, immunizations, and health-link sharing require the separate individual-patient SMART launch.</p>
+      <section class="record-grid" aria-label="Clinical record sections">
+        <article class="record-card"><h3>Conditions</h3><ul id="problems"></ul></article>
+        <article class="record-card"><h3>Medications</h3><ul id="medications"></ul></article>
+        <article class="record-card"><h3>Allergies</h3><ul id="allergies"></ul></article>
+        <article class="record-card"><h3>Immunizations</h3><ul id="immunizations"></ul></article>
+      </section>
+
+      <section aria-labelledby="history-heading">
+        <div class="record-heading"><h2 id="history-heading">Clinical results &amp; measurement history</h2><p>Dates, values, and units are shown only when present in FHIR data.</p></div>
+        <div class="history-card">
+          <table>
+            <thead><tr><th scope="col">Measurement / result</th><th scope="col">Date</th><th scope="col">Value</th><th scope="col">Unit</th></tr></thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="share-card" id="share-card">
+        <h3>SMART Health Link</h3>
+        <p class="muted">Create an encrypted link to share this patient summary.</p>
+        <button id="share" type="button">Create health link</button>
+        <p id="share-status" class="muted" aria-live="polite"></p>
+        <textarea id="share-link" hidden readonly aria-label="SMART Health Link URL"></textarea>
         <p id="qr" aria-label="QR code for the SMART Health Link"></p>
       </section>
 
-      <p><a href="./" id="sign-out">Sign out</a></p>
+      <div class="record-actions"><a href="./" id="sign-out">Sign out</a></div>
     </section>
 
     <p id="error" class="error" hidden></p>
@@ -63,13 +475,28 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var smartClient = null;
+    var launchPatientId = null;
+    var population = null;
+    var livePopulation = null;
+    var syntheticPopulation = null;
+    var activeMode = "live";
 
     FHIR.oauth2.ready()
-      .then(loadSummary)
-      .then(showSummary)
+      .then(function (client) {
+        if (activeMode !== "demo") initializeDashboard(client);
+      })
       .catch(function (error) {
         if (cameBackFromAuth) showError(error);
       });
+
+    document.getElementById("start-demo").addEventListener("click", switchToDemo);
+    document.getElementById("switch-to-demo").addEventListener("click", switchToDemo);
+    document.getElementById("connect-live").addEventListener("click", function (event) {
+      if (!livePopulation || !smartClient) return;
+      event.preventDefault();
+      switchToLive();
+    });
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
@@ -77,73 +504,1394 @@
       location.href = "./";
     });
 
+    document.getElementById("analytics-sign-out").addEventListener("click", function (event) {
+      event.preventDefault();
+      sessionStorage.clear();
+      location.href = "./";
+    });
+
+    document.getElementById("change-patient").addEventListener("click", function (event) {
+      event.preventDefault();
+      document.getElementById("record").hidden = true;
+      document.getElementById("analytics-dashboard").hidden = false;
+      window.scrollTo(0, 0);
+    });
+
+    document.getElementById("open-launch-patient").addEventListener("click", function () {
+      if (launchPatientId) loadPatientRecord(launchPatientId);
+    });
+
     document.getElementById("share").addEventListener("click", function () {
+      if (activeMode !== "live") return;
       createHealthLink(summary).catch(function (error) {
         document.getElementById("share-status").textContent = error.message || String(error);
       });
     });
 
+    ["disease-filter", "period-filter", "demographic-filter", "demographic-value-filter", "outcome-filter", "trend-filter"]
+      .forEach(function (id) {
+        document.getElementById(id).addEventListener("change", function () {
+          if (id === "demographic-filter") populateDemographicValues();
+          if (id === "disease-filter") populateOutcomeOptions();
+          if (population) renderAnalytics();
+        });
+      });
+
+    function initializeDashboard(client) {
+      if (activeMode === "demo") return;
+      activeMode = "live";
+      smartClient = client;
+      launchPatientId = client.patient && client.patient.id || null;
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("analytics-dashboard").hidden = false;
+      document.getElementById("dashboard-mode").textContent = "Live FHIR mode";
+      document.getElementById("dashboard-mode").classList.remove("demo");
+      document.getElementById("switch-to-demo").hidden = false;
+      document.getElementById("connect-live").hidden = true;
+      document.getElementById("patient-list-heading").textContent = "Authorized patient records";
+      var patientButton = document.getElementById("open-launch-patient");
+      patientButton.hidden = !launchPatientId;
+
+      return loadPopulationData(client).then(function (data) {
+        if (activeMode === "demo") return;
+        livePopulation = data;
+        population = data;
+        document.getElementById("cohort-status").textContent =
+          data.patients.length
+            ? "Loaded " + data.patients.length + " Patient records linked to the authenticated Practitioner; reporting reflects this cohort only."
+            : "No Patient records linked to the authenticated Practitioner were returned; no population data is reported.";
+        initializeFilters();
+        renderAnalytics();
+      }).catch(function (error) {
+        if (activeMode === "demo") return;
+        document.getElementById("cohort-status").textContent =
+          "Population data unavailable. The SMART server may not grant cohort-wide read access, or a required search failed.";
+        showPopulationUnavailable(error);
+      });
+    }
+
+    function switchToDemo() {
+      activeMode = "demo";
+      if (!syntheticPopulation) syntheticPopulation = createSyntheticDataset(250);
+      population = syntheticPopulation;
+      summary = null;
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("record").hidden = true;
+      document.getElementById("analytics-dashboard").hidden = false;
+      document.getElementById("dashboard-mode").textContent = "Synthetic demonstration mode";
+      document.getElementById("dashboard-mode").classList.add("demo");
+      document.getElementById("cohort-status").textContent =
+        "Demonstration only: " + population.patients.length + " fictional FHIR-compatible patients generated in memory. No live records are included.";
+      document.getElementById("switch-to-demo").hidden = true;
+      document.getElementById("connect-live").hidden = false;
+      document.getElementById("connect-live").textContent =
+        livePopulation && smartClient ? "Return to live FHIR" : "Connect to live FHIR";
+      document.getElementById("open-launch-patient").hidden = true;
+      document.getElementById("patient-list-heading").textContent =
+        "Synthetic demonstration patients (" + population.patients.length + ")";
+      document.getElementById("accountability-note").textContent =
+        "All records and measurements in this mode are fictional and generated locally; they are never combined with live records or sent to external services. Trend labels use simplified direction and threshold rules for demonstration, not clinical decision support. Demographic differences are investigation signals, not evidence of discrimination or care quality.";
+      document.getElementById("share-card").hidden = true;
+      document.getElementById("share-status").textContent = "";
+      document.getElementById("share-link").value = "";
+      document.getElementById("share-link").hidden = true;
+      document.getElementById("qr").textContent = "";
+      document.getElementById("record-mode").hidden = false;
+      document.getElementById("trend-filter").value = "all";
+      initializeFilters();
+      renderAnalytics();
+      window.scrollTo(0, 0);
+    }
+
+    function switchToLive() {
+      if (!livePopulation || !smartClient) {
+        location.href = "./launch.html";
+        return;
+      }
+      activeMode = "live";
+      population = livePopulation;
+      summary = null;
+      document.getElementById("record").hidden = true;
+      document.getElementById("analytics-dashboard").hidden = false;
+      document.getElementById("dashboard-mode").textContent = "Live FHIR mode";
+      document.getElementById("dashboard-mode").classList.remove("demo");
+      document.getElementById("cohort-status").textContent =
+        "Loaded " + population.patients.length + " authorized Patient records; reporting reflects this accessible cohort only.";
+      document.getElementById("switch-to-demo").hidden = false;
+      document.getElementById("connect-live").hidden = true;
+      document.getElementById("open-launch-patient").hidden = !launchPatientId;
+      document.getElementById("patient-list-heading").textContent = "Authorized patient records";
+      document.getElementById("accountability-note").textContent =
+        "Differences between demographic groups are descriptive signals for further investigation. They do not establish discrimination, causation, or quality of care. Results reflect only records made available by the connected FHIR server and SMART authorization.";
+      document.getElementById("share-card").hidden = false;
+      document.getElementById("record-mode").hidden = true;
+      initializeFilters();
+      renderAnalytics();
+      window.scrollTo(0, 0);
+    }
+
+    function loadPopulationData(client) {
+      return Promise.resolve().then(function () {
+        var practitionerId = authenticatedPractitionerId(client);
+        var patientUrl = "Patient?general-practitioner="
+          + encodeURIComponent("Practitioner/" + practitionerId) + "&_count=100";
+        return readPages(client, patientUrl, []).then(function (patientResources) {
+          var patients = patientResources.filter(function (patient) { return patient.id; });
+          if (!patients.length) return { patients: [], conditions: [], observations: [] };
+          var patientMap = {};
+          patients.forEach(function (patient) {
+            setPatientResources(patient, [], []);
+            patientMap[patient.id] = patient;
+          });
+          return Promise.all([
+            readResourcesForPatients(client, "Condition", patients),
+            readResourcesForPatients(client, "Observation", patients)
+          ]).then(function (resources) {
+            var conditions = resources[0].filter(function (condition) {
+              var patient = patientMap[referenceId(condition.subject && condition.subject.reference)];
+              if (!patient) return false;
+              patient.__conditions.push(condition);
+              return true;
+            });
+            var observations = resources[1].filter(function (observation) {
+              var subject = observation.subject || observation.patient;
+              var patient = patientMap[referenceId(subject && subject.reference)];
+              if (!patient) return false;
+              patient.__observations.push(observation);
+              return true;
+            });
+            return { patients: patients, conditions: conditions, observations: observations };
+          });
+        });
+      });
+    }
+
+    function authenticatedPractitionerId(client) {
+      var reference = client.user && client.user.fhirUser;
+      var match = typeof reference === "string"
+        && reference.match(/(?:^|\/)Practitioner\/([^/?#]+)/);
+      if (!match) {
+        throw new Error("SMART authorization did not provide an authenticated Practitioner identity; no population records were queried.");
+      }
+      return match[1];
+    }
+
+    function setPatientResources(patient, conditions, observations) {
+      Object.defineProperties(patient, {
+        __conditions: { value: conditions, writable: true, configurable: true },
+        __observations: { value: observations, writable: true, configurable: true }
+      });
+    }
+
+    function readResourcesForPatients(client, resourceType, patients) {
+      var patientIds = patients.map(function (patient) { return patient.id; });
+      var requests = [];
+      for (var start = 0; start < patientIds.length; start += 50) {
+        var patientBatch = patientIds.slice(start, start + 50);
+        var url = resourceType + "?patient=" + encodeURIComponent(patientBatch.join(","))
+          + "&_count=100";
+        requests.push(readPages(client, url, []));
+      }
+      return Promise.all(requests).then(function (batches) {
+        return batches.reduce(function (resources, batch) {
+          return resources.concat(batch);
+        }, []);
+      });
+    }
+
+    function referenceId(reference) {
+      if (!reference) return "";
+      var patientReference = reference.match(/(?:^|\/)Patient\/([^/?#]+)/);
+      return patientReference ? patientReference[1] : "";
+    }
+
+    function initializeFilters() {
+      var disease = document.getElementById("disease-filter");
+      disease.textContent = "";
+      disease.appendChild(createOption("all", "All available conditions"));
+      var codes = {};
+      population.conditions.forEach(function (condition) {
+        if (!isActiveCondition(condition)) return;
+        var key = conditionKey(condition);
+        if (key) codes[key] = conditionLabel(condition);
+      });
+      Object.keys(codes).sort(function (a, b) {
+        return codes[a].localeCompare(codes[b]);
+      }).forEach(function (key) {
+        disease.appendChild(createOption(key, codes[key]));
+      });
+      disease.value = "all";
+      populateOutcomeOptions();
+      populateDemographicValues();
+    }
+
+    function populateOutcomeOptions() {
+      if (!population) return;
+      var disease = document.getElementById("disease-filter").value;
+      var select = document.getElementById("outcome-filter");
+      var previous = select.value;
+      var available = measurementDefinitions.filter(function (definition) {
+        return definition.conditionKeys && definition.conditionKeys.indexOf(disease) >= 0;
+      });
+      if (disease === "all") {
+        available = activeMode === "demo"
+          ? measurementDefinitions.filter(function (definition) {
+            return definition.conditionKeys && syntheticConditionDefinitions.some(function (condition) {
+              return definition.conditionKeys.indexOf(condition.key) >= 0;
+            });
+          })
+          : measurementDefinitions;
+      } else if (!available.length) {
+        available = measurementDefinitions;
+      }
+      select.textContent = "";
+      available.forEach(function (definition) {
+        select.appendChild(createOption(definition.key, definition.label));
+      });
+      var preferred = syntheticConditionDefinitions.filter(function (definition) { return definition.key === disease; })[0];
+      var preferredMeasure = preferred && available.filter(function (definition) {
+        return definition.key === preferred.measure;
+      })[0];
+      select.value = available.some(function (definition) { return definition.key === previous; })
+        ? previous
+        : (preferredMeasure && preferredMeasure.key || (available[0] && available[0].key || ""));
+    }
+
+    function createOption(value, label) {
+      var option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      return option;
+    }
+
+    function populateDemographicValues() {
+      if (!population) return;
+      var dimension = document.getElementById("demographic-filter").value;
+      var select = document.getElementById("demographic-value-filter");
+      var previous = select.value || "all";
+      select.textContent = "";
+      select.appendChild(createOption("all", "All groups"));
+      var values = {};
+      population.patients.forEach(function (patient) {
+        var value = demographicValue(patient, dimension);
+        if (value) values[value] = true;
+      });
+      Object.keys(values).sort(function (a, b) { return a.localeCompare(b); }).forEach(function (value) {
+        select.appendChild(createOption(value, value));
+      });
+      select.value = values[previous] ? previous : "all";
+      select.disabled = Object.keys(values).length === 0;
+      if (select.disabled) {
+        select.textContent = "";
+        select.appendChild(createOption("all", "No demographic data available"));
+      }
+    }
+
+    function demographicValue(patient, dimension) {
+      if (dimension === "gender") return patient.gender || "Not recorded";
+      if (dimension === "ageGroup") {
+        var age = patientAge(patient.birthDate);
+        if (age == null) return "Not recorded";
+        if (age < 18) return "Under 18";
+        if (age < 40) return "18–39";
+        if (age < 65) return "40–64";
+        return "65 and older";
+      }
+      var extensionUrl = dimension === "race"
+        ? "http://hl7.org/fhir/us/core/StructureDefinition/us-core-race"
+        : "http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity";
+      var extension = (patient.extension || []).filter(function (item) {
+        return item.url === extensionUrl;
+      })[0];
+      if (!extension) return "Not recorded";
+      return extensionValue(extension) || "Not recorded";
+    }
+
+    function extensionValue(extension) {
+      var values = [];
+      if (extension.valueCodeableConcept) {
+        var text = codeText(extension.valueCodeableConcept);
+        if (text) values.push(text);
+      }
+      if (extension.valueCoding) {
+        values.push(extension.valueCoding.display || extension.valueCoding.code || "");
+      }
+      (extension.extension || []).forEach(function (child) {
+        if (child.valueCodeableConcept) {
+          var childText = codeText(child.valueCodeableConcept);
+          if (childText) values.push(childText);
+        }
+        if (child.valueCoding) values.push(child.valueCoding.display || child.valueCoding.code || "");
+        if (child.valueString) values.push(child.valueString);
+      });
+      return values.filter(function (value, index) { return value && values.indexOf(value) === index; }).join(", ");
+    }
+
+    function patientAge(birthDate) {
+      if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return null;
+      var parts = birthDate.split("-").map(Number);
+      var birth = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (birth.getFullYear() !== parts[0] || birth.getMonth() !== parts[1] - 1 || birth.getDate() !== parts[2]) return null;
+      var today = new Date();
+      var age = today.getFullYear() - parts[0];
+      if (today.getMonth() < parts[1] - 1 || (today.getMonth() === parts[1] - 1 && today.getDate() < parts[2])) age -= 1;
+      return age >= 0 ? age : null;
+    }
+
+    function conditionKey(condition) {
+      var coding = condition.code && condition.code.coding || [];
+      var item = coding.filter(function (entry) { return entry.code; })[0];
+      return item ? (item.system || "") + "|" + item.code : "";
+    }
+
+    function conditionLabel(condition) {
+      return codeText(condition.code) || "Condition not coded";
+    }
+
+    function isActiveCondition(condition) {
+      var verification = condition.verificationStatus && condition.verificationStatus.coding || [];
+      if (verification.some(function (item) { return item.code === "refuted" || item.code === "entered-in-error"; })) return false;
+      var coding = condition.clinicalStatus && condition.clinicalStatus.coding || [];
+      return coding.some(function (item) {
+        return item.code === "active" || item.code === "recurrence" || item.code === "relapse";
+      });
+    }
+
+    function periodStart() {
+      var period = document.getElementById("period-filter").value;
+      if (period === "all") return null;
+      var now = new Date();
+      if (period === "12m") now.setFullYear(now.getFullYear() - 1);
+      else now.setFullYear(now.getFullYear() - 3);
+      return now.getTime();
+    }
+
+    function inReportingPeriod(date) {
+      var start = periodStart();
+      if (start == null) return true;
+      var timestamp = observationTime(date);
+      return timestamp > 0 && timestamp >= start && timestamp <= Date.now();
+    }
+
+    function patientHasCondition(patient, key) {
+      return patient.__conditions.some(function (condition) {
+        return isActiveCondition(condition) && conditionKey(condition) === key;
+      });
+    }
+
+    function selectedCohort() {
+      var disease = document.getElementById("disease-filter").value;
+      return demographicCohort().filter(function (patient) {
+        if (disease !== "all" && !patientHasCondition(patient, disease)) return false;
+        return true;
+      });
+    }
+
+    function outcomeCohort(definition) {
+      var cohort = selectedCohort();
+      var disease = document.getElementById("disease-filter").value;
+      if (disease !== "all" || !definition || !definition.conditionKeys || !definition.conditionKeys.length) return cohort;
+      return cohort.filter(function (patient) {
+        return definition.conditionKeys.some(function (key) { return patientHasCondition(patient, key); });
+      });
+    }
+
+    function demographicCohort() {
+      var demographic = document.getElementById("demographic-filter").value;
+      var group = document.getElementById("demographic-value-filter").value;
+      return population.patients.filter(function (patient) {
+        return group === "all" || demographicValue(patient, demographic) === group;
+      });
+    }
+
+    function conditionCohort() {
+      var disease = document.getElementById("disease-filter").value;
+      return population.patients.filter(function (patient) {
+        return disease === "all" || patientHasCondition(patient, disease);
+      });
+    }
+
+    function renderAnalytics() {
+      renderPrevalence();
+      renderOutcomeAndQuality();
+      renderEquity();
+      renderPopulationPatients();
+    }
+
+    function renderPrevalence() {
+      var body = document.getElementById("prevalence-table");
+      body.textContent = "";
+      var prevalenceCohort = demographicCohort();
+      var denominator = prevalenceCohort.length;
+      document.getElementById("cohort-measure").textContent =
+        denominator ? denominator + (activeMode === "demo" ? " synthetic patients" : " authorized patients") : "Not available";
+      if (!denominator) {
+        appendDataMessage(body, 3, "No authorized Patient records are available.");
+        return;
+      }
+
+      var selectedDisease = document.getElementById("disease-filter").value;
+      var counts = {};
+      prevalenceCohort.forEach(function (patient) {
+        patient.__conditions.forEach(function (condition) {
+          var key = conditionKey(condition);
+          if (!key || !isActiveCondition(condition)) return;
+          if (selectedDisease !== "all" && selectedDisease !== key) return;
+          if (!counts[key]) counts[key] = { label: conditionLabel(condition), patients: {} };
+          counts[key].patients[patient.id] = true;
+        });
+      });
+      var keys = Object.keys(counts).sort(function (a, b) {
+        return counts[b].label.localeCompare(counts[a].label);
+      });
+      if (!keys.length) {
+        appendDataMessage(body, 3, "No coded active conditions are available for this selection.");
+        return;
+      }
+      keys.forEach(function (key) {
+        var numerator = Object.keys(counts[key].patients).length;
+        var row = document.createElement("tr");
+        appendCell(row, counts[key].label);
+        appendCell(row, numerator + "/" + denominator);
+        appendCell(row, (100 * numerator / denominator).toFixed(1) + "%");
+        body.appendChild(row);
+      });
+    }
+
+    function selectedOutcome() {
+      var key = document.getElementById("outcome-filter").value;
+      return measurementDefinitions.filter(function (definition) { return definition.key === key; })[0];
+    }
+
+    function patientOutcomePoints(patient, definition) {
+      if (!definition) return [];
+      if (!patient.__normalizedObservations) {
+        Object.defineProperty(patient, "__normalizedObservations", {
+          value: normalizeObservations(patient.__observations || []),
+          configurable: true
+        });
+      }
+      var groups = patient.__normalizedObservations.groups;
+      return (groups[definition.key] || []).filter(function (point) {
+        return point.chartable && point.timestamp > 0 && inReportingPeriod(point.date);
+      });
+    }
+
+    function renderOutcomeAndQuality() {
+      var definition = selectedOutcome();
+      var cohort = outcomeCohort(definition);
+      var chart = document.getElementById("outcome-chart");
+      var status = document.getElementById("outcome-status");
+      chart.textContent = "";
+      if (!cohort.length || !definition) {
+        status.textContent = "Not available: no eligible patients or outcome measure.";
+        setQualityUnavailable();
+        return;
+      }
+
+      var readingsByPatient = cohort.map(function (patient) {
+        return { patient: patient, points: patientOutcomePoints(patient, definition) };
+      });
+      var patientsWithData = readingsByPatient.filter(function (entry) { return entry.points.length > 0; });
+      document.getElementById("outcome-definition").textContent =
+        "Monthly median of the latest " + definition.label.toLowerCase()
+        + " reading per patient, in " + definition.unit
+        + ". Numerator: patients with a dated reading; denominator: condition-eligible patients in the selected cohort.";
+      if (!patientsWithData.length) {
+        status.textContent = "Not available: no compatible, dated observations for " + definition.label + " in this cohort and period.";
+      } else {
+        var points = monthlyMedian(readingsByPatient, definition);
+        var trends = readingsByPatient.reduce(function (counts, entry) {
+          var trend = classifyPatientTrend(entry.patient, definition);
+          counts[trend] = (counts[trend] || 0) + 1;
+          return counts;
+        }, {});
+        if (points.length < 2) {
+          status.textContent = "Insufficient historical data: at least two dated months are needed for a trend.";
+        } else {
+          drawLineChart(chart, definition.label + " monthly median", definition.unit, points);
+          status.textContent = "Patients with data: " + patientsWithData.length + "/" + cohort.length
+            + ". Directional patient trends: " + (trends.improving || 0) + " improving, "
+            + (trends.stable || 0) + " stable, " + (trends.declining || 0) + " declining. "
+            + "Trend rule compares first/latest up-to-3 readings; change threshold: "
+            + formatNumber(definition.threshold || 0) + " " + definition.unit + ". This is not a clinical judgment.";
+        }
+      }
+
+      var denominator = cohort.length;
+      var gaps = denominator - patientsWithData.length;
+      document.getElementById("quality-value").textContent =
+        patientsWithData.length + "/" + denominator + " (" + (100 * patientsWithData.length / denominator).toFixed(1) + "%)";
+      document.getElementById("quality-definition").textContent =
+        "Documentation coverage. Numerator: condition-eligible patients with ≥1 compatible, dated "
+        + definition.label + " observation in period. Denominator: " + denominator
+        + " patients with the selected condition and demographic filter. Not a guideline-based quality measure.";
+      document.getElementById("care-gap-value").textContent =
+        gaps + "/" + denominator + " (" + (100 * gaps / denominator).toFixed(1) + "%)";
+      document.getElementById("care-gap-definition").textContent =
+        "Potential documentation gap only. Numerator: eligible patients without a compatible dated "
+        + definition.label + " observation in period. Denominator: " + denominator
+        + " patients in the selected condition and demographic cohort. Missing documentation does not prove care was missed.";
+    }
+
+    function setQualityUnavailable() {
+      document.getElementById("quality-value").textContent = "Not available";
+      document.getElementById("quality-definition").textContent =
+        "Numerator and denominator cannot be calculated without an eligible cohort and available observations.";
+      document.getElementById("care-gap-value").textContent = "Not available";
+      document.getElementById("care-gap-definition").textContent =
+        "Potential documentation gaps cannot be calculated without an eligible cohort and available observations.";
+    }
+
+    function classifyPatientTrend(patient, definition) {
+      if (!definition) return "not-applicable";
+      if (definition.conditionKeys && !definition.conditionKeys.some(function (key) {
+        return patientHasCondition(patient, key);
+      })) return "not-applicable";
+      var points = patientOutcomePoints(patient, definition);
+      if (points.length < 4) return "insufficient";
+      var baseline = median(points.slice(0, Math.min(3, points.length)).map(function (point) { return point.value; }));
+      var recent = median(points.slice(-Math.min(3, points.length)).map(function (point) { return point.value; }));
+      var change = recent - baseline;
+      var threshold = definition.threshold || Math.max(Math.abs(baseline) * .03, .5);
+      if (Math.abs(change) <= threshold) return "stable";
+      var favorableDirection = definition.direction || "neutral";
+      if (favorableDirection === "neutral") return "changing";
+      var improving = favorableDirection === "lower" ? change < 0 : change > 0;
+      return improving ? "improving" : "declining";
+    }
+
+    function median(values) {
+      var sorted = values.slice().sort(function (a, b) { return a - b; });
+      var middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    }
+
+    function monthlyMedian(readingsByPatient, definition) {
+      var byMonth = {};
+      readingsByPatient.forEach(function (entry) {
+        var latestByMonth = {};
+        entry.points.forEach(function (point) {
+          var date = new Date(point.timestamp);
+          var month = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+          if (!latestByMonth[month] || point.timestamp > latestByMonth[month].timestamp) latestByMonth[month] = point;
+        });
+        Object.keys(latestByMonth).forEach(function (month) {
+          if (!byMonth[month]) byMonth[month] = [];
+          byMonth[month].push(latestByMonth[month].value);
+        });
+      });
+      return Object.keys(byMonth).sort().map(function (month) {
+        var values = byMonth[month].sort(function (a, b) { return a - b; });
+        var middle = Math.floor(values.length / 2);
+        var median = values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+        return {
+          value: median,
+          rawValue: formatNumber(median),
+          rawUnit: definition.unit,
+          patientCount: values.length,
+          unit: definition.unit,
+          date: month + "-01",
+          timestamp: new Date(month + "-01T00:00:00").getTime(),
+          chartable: true
+        };
+      });
+    }
+
+    function renderEquity() {
+      var body = document.getElementById("equity-table");
+      body.textContent = "";
+      var definition = selectedOutcome();
+      var dimension = document.getElementById("demographic-filter").value;
+      var cohort = conditionCohort();
+      if (document.getElementById("disease-filter").value === "all" && definition && definition.conditionKeys) {
+        cohort = cohort.filter(function (patient) {
+          return definition.conditionKeys.some(function (key) { return patientHasCondition(patient, key); });
+        });
+      }
+      var groups = {};
+      cohort.forEach(function (patient) {
+        var group = demographicValue(patient, dimension);
+        if (!groups[group]) groups[group] = { patients: 0, values: [] };
+        groups[group].patients += 1;
+        var points = patientOutcomePoints(patient, definition);
+        if (points.length) groups[group].values.push(points[points.length - 1].value);
+      });
+
+      var names = Object.keys(groups).sort();
+      if (!names.length || !definition) {
+        appendDataMessage(body, 3, "Not available: no authorized cohort or demographic values.");
+        document.getElementById("equity-status").textContent = "No comparable demographic outcome data are available.";
+        return;
+      }
+      if (names.every(function (name) { return groups[name].values.length === 0; })) {
+        appendDataMessage(body, 3, "Not available: no compatible outcome observations for these groups.");
+        document.getElementById("equity-status").textContent = "No outcome comparison is available for the selected measure and period.";
+        return;
+      }
+      names.forEach(function (name) {
+        var values = groups[name].values.sort(function (a, b) { return a - b; });
+        var median = values.length
+          ? formatNumber(values.length % 2 ? values[(values.length - 1) / 2] : (values[values.length / 2 - 1] + values[values.length / 2]) / 2) + " " + definition.unit
+          : "Not available";
+        var row = document.createElement("tr");
+        appendCell(row, name);
+        appendCell(row, values.length + "/" + groups[name].patients);
+        appendCell(row, median);
+        body.appendChild(row);
+      });
+      document.getElementById("equity-status").textContent =
+        "Median latest " + definition.label.toLowerCase() + " among patients with data; patients with data / patients in each group. Small or incomplete groups may be unstable.";
+    }
+
+    function renderPopulationPatients() {
+      var body = document.getElementById("patient-table");
+      body.textContent = "";
+      var definition = selectedOutcome();
+      var trendFilter = document.getElementById("trend-filter").value;
+      var patients = selectedCohort().filter(function (patient) {
+        return trendFilter !== "declining" || classifyPatientTrend(patient, definition) === "declining";
+      });
+      if (!patients.length) {
+        appendDataMessage(body, 6, trendFilter === "declining"
+          ? "No patients have a declining compatible trend in this selection and reporting period."
+          : "No patients match the selected disease and demographic filters.");
+        return;
+      }
+      patients.forEach(function (patient) {
+        var row = document.createElement("tr");
+        appendCell(row, formatName(patient));
+        appendCell(row, demographicValue(patient, "ageGroup"));
+        appendCell(row, patient.gender || "Not recorded");
+        var conditions = patient.__conditions.filter(function (condition) {
+          return isActiveCondition(condition);
+        }).map(conditionLabel);
+        appendCell(row, conditions.length ? conditions.join(", ") : "Not available");
+        var trend = classifyPatientTrend(patient, definition);
+        appendCell(row, trend === "not-applicable" ? "Not applicable"
+          : trend === "insufficient" ? "Insufficient data"
+            : trend.charAt(0).toUpperCase() + trend.slice(1));
+        var cell = document.createElement("td");
+        var button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Open record";
+        button.addEventListener("click", function () { loadPatientRecord(patient.id); });
+        cell.appendChild(button);
+        row.appendChild(cell);
+        body.appendChild(row);
+      });
+    }
+
+    function appendCell(row, value) {
+      var cell = document.createElement("td");
+      cell.textContent = value;
+      row.appendChild(cell);
+    }
+
+    function appendDataMessage(body, columnCount, message) {
+      var row = document.createElement("tr");
+      var cell = document.createElement("td");
+      cell.colSpan = columnCount;
+      cell.className = "empty-data";
+      cell.textContent = message;
+      row.appendChild(cell);
+      body.appendChild(row);
+    }
+
+    function showPopulationUnavailable(error) {
+      appendDataMessage(document.getElementById("prevalence-table"), 3, "Population searches could not be completed; no prevalence is reported.");
+      appendDataMessage(document.getElementById("equity-table"), 3, "Population searches could not be completed; no demographic comparison is reported.");
+      appendDataMessage(document.getElementById("patient-table"), 6, "Authorized patient list is unavailable.");
+      document.getElementById("cohort-measure").textContent = "Not available";
+      document.getElementById("outcome-status").textContent = "Population observations are not available.";
+      document.getElementById("equity-status").textContent = "Population demographics are not available.";
+      setQualityUnavailable();
+      document.getElementById("care-gap-value").textContent = "Not available";
+      document.getElementById("care-gap-definition").textContent =
+        "A missing-measure count cannot be calculated without authorized population data.";
+      if (error) document.getElementById("cohort-status").textContent += " " + (error.message || String(error));
+    }
+
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
-    function loadSummary(client) {
-      var id = client.patient.id;
+    function loadSummary(client, id) {
+      var hasPatientContext = client.patient && client.patient.id === id;
+      var patientRequest = hasPatientContext
+        ? client.patient.read()
+        : client.request("Patient/" + encodeURIComponent(id));
+      var patientOnlyRequests = hasPatientContext
+        ? Promise.all([
+          search(client, "AllergyIntolerance", id),
+          search(client, "MedicationRequest", id),
+          search(client, "Immunization", id)
+        ])
+        : Promise.resolve([null, null, null]);
       return Promise.all([
-        client.patient.read(),
+        patientRequest,
         search(client, "Condition", id),
-        search(client, "AllergyIntolerance", id),
-        search(client, "MedicationRequest", id),
-        search(client, "Immunization", id),
-        search(client, "Observation", id)
+        search(client, "Observation", id),
+        patientOnlyRequests
       ]).then(function (rows) {
         summary = {
           patient: rows[0],
           problems: rows[1],
-          allergies: rows[2],
-          medications: rows[3],
-          immunizations: rows[4],
-          results: rows[5]
+          results: rows[2],
+          allergies: rows[3][0],
+          medications: rows[3][1],
+          immunizations: rows[3][2]
         };
         return summary;
       });
     }
 
+    function loadPatientRecord(patientId) {
+      if (activeMode === "demo") {
+        var syntheticPatient = population.patients.filter(function (patient) { return patient.id === patientId; })[0];
+        if (!syntheticPatient) {
+          document.getElementById("cohort-status").textContent = "Synthetic patient is not available in the demonstration dataset.";
+          return;
+        }
+        summary = {
+          patient: syntheticPatient,
+          problems: syntheticPatient.__conditions,
+          allergies: [],
+          medications: [],
+          immunizations: [],
+          results: syntheticPatient.__observations
+        };
+        showSummary(summary);
+        return;
+      }
+      document.getElementById("cohort-status").textContent = "Loading the selected patient's FHIR record…";
+      return loadSummary(smartClient, patientId).then(showSummary).catch(function (error) {
+        document.getElementById("cohort-status").textContent =
+          "Patient record could not be loaded: " + ((error && error.message) || String(error));
+      });
+    }
+
     function search(client, type, patientId) {
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
-        .then(function (bundle) {
-          return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-        })
-        .catch(function () { return []; });
+      var url = type + "?patient=" + encodeURIComponent(patientId) + "&_count=100";
+      return readPages(client, url, []);
+    }
+
+    function readPages(client, url, resources) {
+      return client.request(url).then(function (bundle) {
+        var entries = (bundle && bundle.entry) || [];
+        entries.forEach(function (entry) {
+          if (entry.resource) resources.push(entry.resource);
+        });
+        var next = (bundle && bundle.link || []).filter(function (link) { return link.relation === "next"; })[0];
+        return next ? readPages(client, next.url, resources) : resources;
+      });
     }
 
     function showSummary(data) {
       document.getElementById("signed-out").hidden = true;
+      document.getElementById("analytics-dashboard").hidden = true;
       document.getElementById("record").hidden = false;
+      document.getElementById("record-mode").hidden = activeMode !== "demo";
+      document.getElementById("share-card").hidden =
+        activeMode === "demo" || !data.allergies || !data.medications || !data.immunizations;
       var patient = data.patient;
-      document.getElementById("identity").textContent = [
-        formatName(patient),
-        patient.gender || "gender not recorded",
-        patient.birthDate || "birth date not recorded",
-        formatAge(patient.birthDate)
-      ].join(" · ");
+      document.getElementById("identity").textContent = formatName(patient);
+      document.getElementById("patient-age").textContent = formatAge(patient.birthDate);
+      document.getElementById("patient-gender").textContent = patient.gender || "Not available";
+      document.getElementById("patient-birth-date").textContent = patient.birthDate ? formatDate(patient.birthDate) : "Not available";
       fillList("problems", data.problems, function (item) { return codeText(item.code); });
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
       fillList("medications", data.medications, medicationName);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.results, resultLine);
+      var measurements = normalizeObservations(data.results);
+      renderMetricCards(measurements.groups);
+      renderProgressCharts(measurements.groups);
+      renderObservationHistory(measurements);
+    }
+
+    var measurementDefinitions = [
+      { key: "systolic", label: "Systolic blood pressure", unit: "mmHg", codes: ["8480-6"], kind: "pressure", conditionKeys: ["http://snomed.info/sct|38341003"], threshold: 4, direction: "lower" },
+      { key: "diastolic", label: "Diastolic blood pressure", unit: "mmHg", codes: ["8462-4"], kind: "pressure", conditionKeys: ["http://snomed.info/sct|38341003"], threshold: 3, direction: "lower" },
+      { key: "heart-rate", label: "Heart rate", unit: "bpm", codes: ["8867-4"], kind: "rate" },
+      { key: "weight", label: "Weight", unit: "kg", codes: ["29463-7"], kind: "weight", conditionKeys: ["http://snomed.info/sct|363346000"], threshold: .5, direction: "higher" },
+      { key: "bmi", label: "Body mass index", unit: "kg/m²", codes: ["39156-5"], kind: "bmi" },
+      { key: "glucose", label: "Blood glucose", unit: "mg/dL", codes: ["2345-7", "1558-6", "15074-8"], kind: "glucose", conditionKeys: ["http://snomed.info/sct|44054006"], threshold: 10, direction: "lower" },
+      { key: "hba1c", label: "HbA1c", unit: "%", codes: ["4548-4", "4549-2"], kind: "hba1c", conditionKeys: ["http://snomed.info/sct|44054006"], threshold: .25, direction: "lower" },
+      { key: "cholesterol", label: "Total cholesterol", unit: "mg/dL", codes: ["2093-3"], kind: "cholesterol" },
+      { key: "ldl", label: "LDL cholesterol", unit: "mg/dL", codes: ["13457-7"], kind: "cholesterol" },
+      { key: "hdl", label: "HDL cholesterol", unit: "mg/dL", codes: ["2085-9"], kind: "cholesterol" },
+      { key: "triglycerides", label: "Triglycerides", unit: "mg/dL", codes: ["2571-8"], kind: "triglycerides" },
+      { key: "fev1", label: "Forced expiratory volume (FEV1)", unit: "L", codes: ["20150-9"], kind: "volume", conditionKeys: ["http://snomed.info/sct|195967001"], threshold: .12, direction: "higher" },
+      { key: "pain-score", label: "Pain score (0–10)", unit: "score", codes: ["72514-3"], kind: "score", conditionKeys: ["http://snomed.info/sct|417357006"], threshold: .5, direction: "lower" }
+    ];
+
+    var syntheticConditionDefinitions = [
+      { key: "http://snomed.info/sct|38341003", code: "38341003", label: "Hypertension", measure: "systolic", count: 60 },
+      { key: "http://snomed.info/sct|44054006", code: "44054006", label: "Type 2 diabetes mellitus", measure: "hba1c", count: 55 },
+      { key: "http://snomed.info/sct|417357006", code: "417357006", label: "Sickle cell disease", measure: "pain-score", count: 45 },
+      { key: "http://snomed.info/sct|363346000", code: "363346000", label: "Malignant neoplastic disease", measure: "weight", count: 45 },
+      { key: "http://snomed.info/sct|195967001", code: "195967001", label: "Asthma", measure: "fev1", count: 45 }
+    ];
+
+    function createSyntheticDataset(count) {
+      var random = seededRandom(386931);
+      var assignments = [];
+      syntheticConditionDefinitions.forEach(function (definition) {
+        for (var i = 0; i < definition.count; i++) assignments.push(definition);
+      });
+      while (assignments.length < count) assignments.push(syntheticConditionDefinitions[assignments.length % syntheticConditionDefinitions.length]);
+      assignments = shuffle(assignments, random).slice(0, count);
+
+      var races = [
+        { label: "American Indian or Alaska Native", code: "1002-5" },
+        { label: "Asian", code: "2028-9" },
+        { label: "Black or African American", code: "2054-5" },
+        { label: "Native Hawaiian or Other Pacific Islander", code: "2076-8" },
+        { label: "White", code: "2106-3" },
+        { label: "Other Race", code: "2131-1" }
+      ];
+      var ethnicities = [
+        { label: "Hispanic or Latino", code: "2135-2" },
+        { label: "Not Hispanic or Latino", code: "2186-5" }
+      ];
+      var patients = [];
+      var conditions = [];
+      var observations = [];
+      var now = new Date();
+
+      assignments.forEach(function (definition, index) {
+        var id = "demo-" + String(index + 1).padStart(3, "0");
+        var race = races[Math.floor(random() * races.length)];
+        var ethnicity = ethnicities[Math.floor(random() * ethnicities.length)];
+        var age = Math.floor(random() * 89) + 2;
+        var birthYear = now.getFullYear() - age;
+        var birthMonth = Math.floor(random() * 12);
+        var birthDay = Math.min(Math.floor(random() * 28) + 1, new Date(birthYear, birthMonth + 1, 0).getDate());
+        var gender = ["female", "male", "other", "unknown"][Math.floor(random() * 4)];
+        var patient = {
+          resourceType: "Patient",
+          id: id,
+          active: true,
+          name: [{ use: "usual", text: "Synthetic Patient " + String(index + 1).padStart(3, "0") }],
+          gender: gender,
+          birthDate: birthYear + "-" + String(birthMonth + 1).padStart(2, "0") + "-" + String(birthDay).padStart(2, "0"),
+          extension: [
+            syntheticDemographicExtension("race", race),
+            syntheticDemographicExtension("ethnicity", ethnicity)
+          ]
+        };
+        var condition = {
+          resourceType: "Condition",
+          id: id + "-condition",
+          clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-clinical", code: "active" }] },
+          verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-ver-status", code: "confirmed" }] },
+          category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-category", code: "problem-list-item" }] }],
+          code: { coding: [{ system: "http://snomed.info/sct", code: definition.code, display: definition.label }], text: definition.label },
+          subject: { reference: "Patient/" + id },
+          onsetDateTime: new Date(now.getFullYear() - 2, now.getMonth(), 1).toISOString().slice(0, 10)
+        };
+        var patientConditions = [condition];
+        var patientObservations = [];
+        var trend = ["improving", "stable", "declining"][index % 3];
+        var hasRecentData = index % 9 !== 0;
+        var firstOffset = hasRecentData ? 0 : 13;
+        var lastOffset = hasRecentData ? 12 : 24;
+        var jitter = (random() - .5) * 1.2;
+        for (var offset = firstOffset; offset <= lastOffset; offset++) {
+          if (!hasRecentData && offset < 13) continue;
+          var monthIndex = hasRecentData ? 12 - offset : 24 - offset;
+          var effective = new Date(now.getFullYear(), now.getMonth() - offset, 15, 12);
+          var effectiveDateTime = effective.toISOString();
+          var measure = syntheticMeasureValue(definition.measure, trend, monthIndex, jitter);
+          var generated;
+          if (definition.measure === "systolic") {
+            generated = {
+              resourceType: "Observation",
+              id: id + "-bp-" + offset,
+              status: "final",
+              category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "vital-signs" }] }],
+              code: { coding: [{ system: "http://loinc.org", code: "85354-9", display: "Blood pressure panel" }] },
+              subject: { reference: "Patient/" + id },
+              effectiveDateTime: effectiveDateTime,
+              component: [
+                { code: { coding: [{ system: "http://loinc.org", code: "8480-6", display: "Systolic blood pressure" }] }, valueQuantity: syntheticQuantity(measure, "mm[Hg]") },
+                { code: { coding: [{ system: "http://loinc.org", code: "8462-4", display: "Diastolic blood pressure" }] }, valueQuantity: syntheticQuantity(syntheticMeasureValue("diastolic", trend, monthIndex, jitter), "mm[Hg]") }
+              ]
+            };
+          } else {
+            var measureDefinition = measurementDefinitions.filter(function (item) { return item.key === definition.measure; })[0];
+            generated = {
+              resourceType: "Observation",
+              id: id + "-" + definition.measure + "-" + offset,
+              status: "final",
+              category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: definition.measure === "hba1c" ? "laboratory" : "survey" }] }],
+              code: { coding: [{ system: "http://loinc.org", code: measureDefinition.codes[0], display: measureDefinition.label }] },
+              subject: { reference: "Patient/" + id },
+              effectiveDateTime: effectiveDateTime,
+              valueQuantity: syntheticQuantity(measure, definition.measure === "hba1c" ? "%" : measureDefinition.unit)
+            };
+          }
+          patientObservations.push(generated);
+          observations.push(generated);
+          if (definition.measure === "hba1c") {
+            var glucoseDefinition = measurementDefinitions.filter(function (item) { return item.key === "glucose"; })[0];
+            var glucoseObservation = {
+              resourceType: "Observation",
+              id: id + "-glucose-" + offset,
+              status: "final",
+              category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" }] }],
+              code: { coding: [{ system: "http://loinc.org", code: glucoseDefinition.codes[0], display: glucoseDefinition.label }] },
+              subject: { reference: "Patient/" + id },
+              effectiveDateTime: effectiveDateTime,
+              valueQuantity: syntheticQuantity(syntheticMeasureValue("glucose", trend, monthIndex, jitter), "mg/dL")
+            };
+            patientObservations.push(glucoseObservation);
+            observations.push(glucoseObservation);
+          }
+        }
+        setPatientResources(patient, patientConditions, patientObservations);
+        Object.defineProperty(patient, "__syntheticTrend", { value: trend, configurable: true });
+        patients.push(patient);
+        conditions.push(condition);
+      });
+      return { patients: patients, conditions: conditions, observations: observations };
+    }
+
+    function syntheticDemographicExtension(dimension, value) {
+      var type = dimension === "race" ? "us-core-race" : "us-core-ethnicity";
+      return {
+        url: "http://hl7.org/fhir/us/core/StructureDefinition/" + type,
+        extension: [
+          { url: "ombCategory", valueCoding: { system: "urn:oid:2.16.840.1.113883.6.238", code: value.code, display: value.label } },
+          { url: "text", valueString: value.label }
+        ]
+      };
+    }
+
+    function syntheticQuantity(value, unit) {
+      var ucumCode = unit === "mm[Hg]" ? "mm[Hg]"
+        : unit === "%" ? "%"
+          : unit === "score" ? "{score}"
+            : unit;
+      return { value: Number(value.toFixed(1)), unit: unit, system: "http://unitsofmeasure.org", code: ucumCode };
+    }
+
+    function syntheticMeasureValue(measure, trend, month, jitter) {
+      if (measure === "systolic") {
+        if (trend === "improving") return 164 - month * 1.5 + jitter;
+        if (trend === "declining") return 128 + month * 1.4 + jitter;
+        return 145 + Math.sin(month) * 1.2 + jitter;
+      }
+      if (measure === "diastolic") {
+        if (trend === "improving") return 96 - month * .7 + jitter * .3;
+        if (trend === "declining") return 78 + month * .7 + jitter * .3;
+        return 84 + Math.sin(month) * .7 + jitter * .3;
+      }
+      if (measure === "hba1c") {
+        if (trend === "improving") return 9.1 - month * .18 + jitter * .15;
+        if (trend === "declining") return 6.4 + month * .18 + jitter * .15;
+        return 7.4 + Math.sin(month) * .12 + jitter * .15;
+      }
+      if (measure === "pain-score") {
+        if (trend === "improving") return 7 - month * .25 + jitter * .3;
+        if (trend === "declining") return 2.5 + month * .2 + jitter * .3;
+        return 4.5 + Math.sin(month) * .3 + jitter * .3;
+      }
+      if (measure === "fev1") {
+        if (trend === "improving") return 1.8 + month * .045 + jitter * .1;
+        if (trend === "declining") return 3.5 - month * .04 + jitter * .1;
+        return 2.45 + Math.sin(month) * .06 + jitter * .1;
+      }
+      if (measure === "weight") {
+        if (trend === "improving") return 60 + month * .25 + jitter;
+        if (trend === "declining") return 75 - month * .35 + jitter;
+        return 70 + Math.sin(month) * .2 + jitter;
+      }
+      if (measure === "glucose") {
+        if (trend === "improving") return 205 - month * 7 + jitter * 3;
+        if (trend === "declining") return 125 + month * 6 + jitter * 3;
+        return 145 + Math.sin(month) * 8 + jitter * 3;
+      }
+      return 0;
+    }
+
+    function seededRandom(seed) {
+      var value = seed >>> 0;
+      return function () {
+        value = (value * 1664525 + 1013904223) >>> 0;
+        return value / 4294967296;
+      };
+    }
+
+    function shuffle(items, random) {
+      for (var i = items.length - 1; i > 0; i--) {
+        var target = Math.floor(random() * (i + 1));
+        var value = items[i];
+        items[i] = items[target];
+        items[target] = value;
+      }
+      return items;
+    }
+
+    function normalizeObservations(observations) {
+      var groups = {};
+      var history = [];
+      observations.forEach(function (observation) {
+        if (observation.status === "entered-in-error" || observation.status === "cancelled") return;
+        var date = observation.effectiveDateTime || observation.effectiveInstant
+          || (observation.effectivePeriod && observation.effectivePeriod.start) || observation.issued || "";
+        var components = observation.component || [];
+        var foundComponent = false;
+        components.forEach(function (component) {
+          foundComponent = true;
+          var definition = findMeasurement(getCode(component.code));
+          if (definition) {
+            addObservationValue(groups, history, definition, component.valueQuantity, date);
+          } else {
+            history.push({
+              label: codeText(component.code) || "Clinical observation",
+              date: date,
+              value: componentValue(component),
+              unit: component.valueQuantity && (component.valueQuantity.unit || component.valueQuantity.code) || ""
+            });
+          }
+        });
+
+        var definition = findMeasurement(getCode(observation.code));
+        if (definition) {
+          addObservationValue(groups, history, definition, observation.valueQuantity, date);
+        } else if (!foundComponent) {
+          history.push({
+            label: codeText(observation.code) || "Clinical observation",
+            date: date,
+            value: observationValue(observation),
+            unit: observation.valueQuantity && (observation.valueQuantity.unit || observation.valueQuantity.code) || ""
+          });
+        }
+      });
+
+      Object.keys(groups).forEach(function (key) {
+        groups[key].sort(function (a, b) { return a.timestamp - b.timestamp; });
+      });
+      history.sort(function (a, b) {
+        return observationTime(b.date) - observationTime(a.date);
+      });
+      return { groups: groups, history: history };
+    }
+
+    function addObservationValue(groups, history, definition, quantity, date) {
+      var rawValue = quantity && quantity.value;
+      var rawUnit = quantity && (quantity.unit || quantity.code) || "";
+      var displayValue = rawValue == null ? "Not available"
+        : (quantity.comparator ? quantity.comparator + " " : "") + String(rawValue);
+      history.push({
+        label: definition.label,
+        date: date,
+        value: displayValue,
+        unit: rawUnit || "Not available"
+      });
+      if (rawValue == null || !isFinite(Number(rawValue))) return;
+
+      var chartValue = compatibleChartValue(definition, Number(rawValue), rawUnit);
+      if (!groups[definition.key]) groups[definition.key] = [];
+      groups[definition.key].push({
+        value: chartValue ? chartValue.value : Number(rawValue),
+        unit: chartValue ? chartValue.unit : "",
+        chartable: Boolean(chartValue) && !quantity.comparator,
+        rawValue: displayValue,
+        rawUnit: rawUnit,
+        date: date,
+        timestamp: observationTime(date)
+      });
+    }
+
+    function compatibleChartValue(definition, value, rawUnit) {
+      var unit = normalizeUnit(rawUnit);
+      if (!unit) return null;
+      var factor = null;
+      var chartUnit = definition.unit;
+
+      if (definition.kind === "pressure") {
+        if (["mmhg", "mm[hg]", "millimeterofmercury", "millimetersofmercury"].indexOf(unit) >= 0) factor = 1;
+        if (unit === "kpa") factor = 7.50062;
+      } else if (definition.kind === "rate") {
+        if (["bpm", "/min", "1/min", "beats/min", "beats/minute", "perminute"].indexOf(unit) >= 0) factor = 1;
+      } else if (definition.kind === "weight") {
+        if (["kg", "kilogram", "kilograms"].indexOf(unit) >= 0) factor = 1;
+        if (["g", "gram", "grams"].indexOf(unit) >= 0) factor = .001;
+        if (["lb", "[lb_av]", "lbs", "pound", "pounds"].indexOf(unit) >= 0) factor = .45359237;
+      } else if (definition.kind === "bmi") {
+        if (["kg/m2", "kg/m^2", "kgperm2", "kgperm^2"].indexOf(unit) >= 0) factor = 1;
+      } else if (definition.kind === "glucose") {
+        if (["mg/dl", "mgperdl", "mg/dL".toLowerCase()].indexOf(unit) >= 0) factor = 1;
+        if (["mmol/l", "mmolperliter", "mmolperlitre"].indexOf(unit) >= 0) factor = 18.0182;
+      } else if (definition.kind === "hba1c") {
+        if (["%", "percent", "percentage"].indexOf(unit) >= 0) factor = 1;
+      } else if (definition.kind === "volume") {
+        if (["l", "[l]", "liter", "liters", "litre", "litres"].indexOf(unit) >= 0) factor = 1;
+        if (["ml", "milliliter", "milliliters", "millilitre", "millilitres"].indexOf(unit) >= 0) factor = .001;
+      } else if (definition.kind === "score") {
+        if (["score", "{score}", "1"].indexOf(unit) >= 0) factor = 1;
+      } else if (definition.kind === "cholesterol" || definition.kind === "triglycerides") {
+        var mmolFactor = definition.kind === "triglycerides" ? 88.57 : 38.67;
+        if (["mg/dl", "mgperdl"].indexOf(unit) >= 0) factor = 1;
+        if (["mmol/l", "mmolperliter", "mmolperlitre"].indexOf(unit) >= 0) factor = mmolFactor;
+      }
+
+      if (factor != null) return { value: value * factor, unit: chartUnit };
+      return null;
+    }
+
+    function normalizeUnit(unit) {
+      return String(unit || "").toLowerCase().replace(/μ/g, "u").replace(/\s+/g, "");
+    }
+
+    function observationTime(date) {
+      if (!date) return 0;
+      var timestamp = new Date(date).getTime();
+      return isFinite(timestamp) ? timestamp : 0;
+    }
+
+    function findMeasurement(code) {
+      for (var i = 0; i < measurementDefinitions.length; i++) {
+        if (measurementDefinitions[i].codes.indexOf(code) >= 0) return measurementDefinitions[i];
+      }
+      return null;
+    }
+
+    function observationValue(observation) {
+      if (observation.valueQuantity && observation.valueQuantity.value != null) return String(observation.valueQuantity.value);
+      if (observation.valueString != null) return observation.valueString;
+      if (observation.valueInteger != null) return String(observation.valueInteger);
+      if (observation.valueBoolean != null) return String(observation.valueBoolean);
+      if (observation.valueCodeableConcept) return codeText(observation.valueCodeableConcept) || "Not available";
+      return "Not available";
+    }
+
+    function componentValue(component) {
+      if (component.valueQuantity && component.valueQuantity.value != null) return String(component.valueQuantity.value);
+      if (component.valueString != null) return component.valueString;
+      if (component.valueInteger != null) return String(component.valueInteger);
+      if (component.valueBoolean != null) return String(component.valueBoolean);
+      if (component.valueCodeableConcept) return codeText(component.valueCodeableConcept) || "Not available";
+      return "Not available";
+    }
+
+    function renderMetricCards(groups) {
+      var container = document.getElementById("metric-cards");
+      container.textContent = "";
+      renderBloodPressureCard(container, groups);
+      measurementDefinitions.forEach(function (definition) {
+        if (definition.key === "systolic" || definition.key === "diastolic") return;
+        var points = groups[definition.key] || [];
+        var latest = points.length ? points[points.length - 1] : null;
+        appendMetricCard(container, definition.label, latest);
+      });
+    }
+
+    function renderBloodPressureCard(container, groups) {
+      var systolic = latestPoint(groups.systolic);
+      var diastolic = latestPoint(groups.diastolic);
+      var value = "Not available";
+      var date = "";
+      if (systolic && diastolic && normalizeUnit(systolic.rawUnit) === normalizeUnit(diastolic.rawUnit)) {
+        value = systolic.rawValue + "/" + diastolic.rawValue
+          + (systolic.rawUnit ? " " + systolic.rawUnit : " · Unit not available");
+        date = systolic.date === diastolic.date ? systolic.date : "";
+      } else if (systolic || diastolic) {
+        value = [
+          systolic ? "Systolic " + systolic.rawValue + (systolic.rawUnit ? " " + systolic.rawUnit : " (unit not available)") : "",
+          diastolic ? "Diastolic " + diastolic.rawValue + (diastolic.rawUnit ? " " + diastolic.rawUnit : " (unit not available)") : ""
+        ].filter(Boolean).join(" · ");
+        date = systolic && diastolic
+          ? [systolic.date, diastolic.date].filter(Boolean).join(" · ")
+          : (systolic || diastolic).date;
+      }
+      appendMetricCard(container, "Blood pressure", { display: value, date: date });
+    }
+
+    function latestPoint(points) {
+      return points && points.length ? points[points.length - 1] : null;
+    }
+
+    function appendMetricCard(container, label, point) {
+      var card = document.createElement("article");
+      card.className = "metric-card";
+      var heading = document.createElement("h3");
+      heading.textContent = label;
+      var value = document.createElement("div");
+      value.className = "metric-value";
+      if (point && point.display) {
+        value.textContent = point.display;
+      } else if (point) {
+        value.appendChild(document.createTextNode(String(point.rawValue)));
+        var unit = document.createElement("small");
+        unit.textContent = point.rawUnit ? " " + point.rawUnit : " · Unit not available";
+        value.appendChild(unit);
+      } else {
+        value.textContent = "Not available";
+      }
+      var date = document.createElement("div");
+      date.className = "metric-date";
+      date.textContent = point && point.date ? formatDate(point.date) : "Not available";
+      card.appendChild(heading);
+      card.appendChild(value);
+      card.appendChild(date);
+      container.appendChild(card);
+    }
+
+    function renderProgressCharts(groups) {
+      var container = document.getElementById("progress-charts");
+      container.textContent = "";
+      measurementDefinitions.forEach(function (definition) {
+        var card = document.createElement("article");
+        card.className = "chart-card";
+        var heading = document.createElement("h3");
+        heading.textContent = definition.label;
+        var frame = document.createElement("div");
+        frame.className = "chart-frame";
+        var points = (groups[definition.key] || []).filter(function (point) {
+          return point.chartable && point.timestamp > 0 && isFinite(point.value);
+        });
+        var unit = points.length ? points[0].unit : definition.unit;
+        points = points.filter(function (point) { return point.unit === unit; });
+
+        card.appendChild(heading);
+        if (points.length < 2) {
+          var message = document.createElement("p");
+          message.className = "empty-data";
+          message.textContent = "Insufficient historical data.";
+          card.appendChild(message);
+        } else {
+          var description = document.createElement("p");
+          description.textContent = "Values in " + unit + "; dates shown below.";
+          card.appendChild(description);
+          drawLineChart(frame, definition.label, unit, points);
+          card.appendChild(frame);
+        }
+        container.appendChild(card);
+      });
+    }
+
+    function drawLineChart(container, label, unit, points) {
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 640 230");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", label + " history in " + unit);
+      var values = points.map(function (point) { return point.value; });
+      var minimum = Math.min.apply(null, values);
+      var maximum = Math.max.apply(null, values);
+      var padding = maximum === minimum ? Math.max(Math.abs(maximum) * .05, 1) : (maximum - minimum) * .12;
+      minimum -= padding;
+      maximum += padding;
+      var firstTime = points[0].timestamp;
+      var lastTime = points[points.length - 1].timestamp;
+      var timeSpan = lastTime - firstTime;
+      var coordinates = points.map(function (point, index) {
+        var x = 54 + (timeSpan ? (point.timestamp - firstTime) / timeSpan : index / (points.length - 1)) * 560;
+        var y = 178 - ((point.value - minimum) / (maximum - minimum)) * 140;
+        return { x: x, y: y, point: point };
+      });
+
+      [0, 1, 2].forEach(function (index) {
+        var y = 178 - index * 70;
+        var gridLine = document.createElementNS(svg.namespaceURI, "line");
+        gridLine.setAttribute("x1", "50");
+        gridLine.setAttribute("x2", "620");
+        gridLine.setAttribute("y1", String(y));
+        gridLine.setAttribute("y2", String(y));
+        gridLine.setAttribute("stroke", "#dde5e1");
+        svg.appendChild(gridLine);
+        var tick = document.createElementNS(svg.namespaceURI, "text");
+        tick.setAttribute("x", "2");
+        tick.setAttribute("y", String(y + 4));
+        tick.textContent = formatNumber(minimum + (maximum - minimum) * index / 2);
+        svg.appendChild(tick);
+      });
+      var line = document.createElementNS(svg.namespaceURI, "polyline");
+      line.setAttribute("fill", "none");
+      line.setAttribute("stroke", "#2f7665");
+      line.setAttribute("stroke-width", "3");
+      line.setAttribute("stroke-linecap", "round");
+      line.setAttribute("stroke-linejoin", "round");
+      line.setAttribute("points", coordinates.map(function (item) {
+        return item.x.toFixed(1) + "," + item.y.toFixed(1);
+      }).join(" "));
+      svg.appendChild(line);
+      coordinates.forEach(function (item) {
+        var marker = document.createElementNS(svg.namespaceURI, "circle");
+        marker.setAttribute("cx", item.x.toFixed(1));
+        marker.setAttribute("cy", item.y.toFixed(1));
+        marker.setAttribute("r", "4");
+        marker.setAttribute("fill", "#17324d");
+        marker.setAttribute("tabindex", "0");
+        marker.setAttribute("role", "img");
+        marker.setAttribute("aria-label", formatDate(item.point.date) + ": " + item.point.rawValue + " " + item.point.rawUnit);
+        var title = document.createElementNS(svg.namespaceURI, "title");
+        title.textContent = formatDate(item.point.date) + ": " + item.point.rawValue + " " + item.point.rawUnit
+          + (item.point.patientCount ? " (patients: " + item.point.patientCount + ")" : "");
+        marker.appendChild(title);
+        svg.appendChild(marker);
+      });
+      var firstLabel = document.createElementNS(svg.namespaceURI, "text");
+      firstLabel.setAttribute("x", "50");
+      firstLabel.setAttribute("y", "210");
+      firstLabel.textContent = formatDate(points[0].date);
+      svg.appendChild(firstLabel);
+      var lastLabel = document.createElementNS(svg.namespaceURI, "text");
+      lastLabel.setAttribute("x", "620");
+      lastLabel.setAttribute("y", "210");
+      lastLabel.setAttribute("text-anchor", "end");
+      lastLabel.textContent = formatDate(points[points.length - 1].date);
+      svg.appendChild(lastLabel);
+      container.appendChild(svg);
+    }
+
+    function renderObservationHistory(normalized) {
+      var body = document.getElementById("results");
+      body.textContent = "";
+      var rows = normalized.history;
+      if (!rows.length) {
+        appendHistoryRow(body, "Clinical results", "Not available", "Not available", "Not available");
+        return;
+      }
+      rows.forEach(function (row) {
+        appendHistoryRow(
+          body,
+          row.label,
+          row.date ? formatDate(row.date) : "Not available",
+          row.value || "Not available",
+          row.unit || "Not available"
+        );
+      });
+    }
+
+    function appendHistoryRow(body, label, date, value, unit) {
+      var row = document.createElement("tr");
+      [label, date, value, unit].forEach(function (text) {
+        var cell = document.createElement("td");
+        cell.textContent = text;
+        row.appendChild(cell);
+      });
+      body.appendChild(row);
     }
 
     function fillList(id, items, label) {
       var list = document.getElementById(id);
       list.textContent = "";
+      if (!items) {
+        var unavailable = document.createElement("li");
+        unavailable.textContent = "Requires the individual-patient SMART launch";
+        list.appendChild(unavailable);
+        return;
+      }
       if (!items.length) {
         var empty = document.createElement("li");
-        empty.textContent = "None recorded";
+        empty.textContent = "Not available";
         list.appendChild(empty);
         return;
       }
       items.forEach(function (item) {
         var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
+        li.textContent = label(item) || "Not available";
         list.appendChild(li);
       });
     }
@@ -152,6 +1900,7 @@
     // then put that short manifest URL in the link. Spec:
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     async function createHealthLink(data) {
+      if (activeMode !== "live") throw new Error("SMART Health Links are disabled for synthetic demonstration records.");
       var status = document.getElementById("share-status");
       status.textContent = "Encrypting the summary…";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
@@ -269,6 +2018,17 @@
       return (coding && (coding.display || coding.code)) || "";
     }
 
+    function getCode(codeable) {
+      if (!codeable) return "";
+      var codings = codeable.coding || [];
+      for (var i = 0; i < codings.length; i++) {
+        if (codings[i].system && codings[i].system.toLowerCase().indexOf("loinc") >= 0) {
+          return codings[i].code || "";
+        }
+      }
+      return codings[0] && codings[0].code || "";
+    }
+
     function medicationName(resource) {
       return codeText(resource.medicationCodeableConcept)
         || (resource.medicationReference && resource.medicationReference.display)
@@ -288,22 +2048,35 @@
     function formatName(patient) {
       var names = Array.isArray(patient.name) ? patient.name : [];
       var name = names.filter(function (item) { return item.use === "official"; })[0] || names[0];
-      if (!name) return "Name not recorded";
+      if (!name) return "Not available";
       if (name.text) return name.text;
       var given = Array.isArray(name.given) ? name.given.join(" ") : "";
-      return (given + " " + (name.family || "")).trim() || "Name not recorded";
+      return (given + " " + (name.family || "")).trim() || "Not available";
     }
 
     function formatAge(birthDate) {
-      if (!birthDate) return "age not recorded";
+      if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return "Not available";
       var parts = birthDate.split("-");
       var year = Number(parts[0]);
-      var month = Number(parts[1] || 1) - 1;
-      var day = Number(parts[2] || 1);
+      var month = Number(parts[1]) - 1;
+      var day = Number(parts[2]);
+      var birth = new Date(year, month, day);
+      if (birth.getFullYear() !== year || birth.getMonth() !== month || birth.getDate() !== day) return "Not available";
       var today = new Date();
       var age = today.getFullYear() - year;
       if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
-      return age + " years";
+      return age < 0 ? "Not available" : age + " years";
+    }
+
+    function formatDate(value) {
+      if (!value) return "Not available";
+      if (/^\d{4}(-\d{2})?$/.test(value)) return value;
+      var date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T00:00:00" : value);
+      return isNaN(date.getTime()) ? value : date.toLocaleDateString();
+    }
+
+    function formatNumber(value) {
+      return Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
     }
 
     function base64url(value) {
